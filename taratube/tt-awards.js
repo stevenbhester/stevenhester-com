@@ -101,6 +101,19 @@ const TTA = (() => {
     { id: 'hundred', name: '100 Days', icon: '🎖️', rarity: 'legendary', once: true, hint: 'Keep logging for 100 days',
       check: c => (c.age >= 100 * DAY ? '100 days of TaraTube' : null) },
 
+    { id: 'houdini', name: 'Little Houdini', icon: '🙈', rarity: 'uncommon', once: true, hint: 'Log a time Tara pulled it out',
+      check: c => (c.e.reason === 'pulled' ? 'First great escape on record' : null) },
+    count('pulls', 10, 'escape10', 'Escape Artist', '🪄', 'rare', 'pull-outs'),
+    count('pulls', 25, 'escape25', 'Master Escapist', '🎪', 'epic', 'pull-outs'),
+    { id: 'tape', name: 'Fresh Tape', icon: '🩹', rarity: 'common', once: true, hint: 'Log a tape change',
+      check: c => (c.e.reason === 'tape' ? 'First re-tape logged' : null) },
+    count('tapes', 10, 'tape10', 'Tape Master', '🎀', 'rare', 'tape changes'),
+    { id: 'retire', name: 'Retirement Party', icon: '🥳', rarity: 'uncommon', once: true, hint: 'Log a tube that aged out',
+      check: c => (c.e.reason === 'aged' ? 'A tube made it all the way to retirement' : null) },
+    count('aged', 5, 'retire5', 'Full Term', '🎓', 'epic', 'tubes that aged out'),
+    { id: 'handsoff', name: 'Hands Off', icon: '🧤', rarity: 'epic', hint: 'Longest stretch without Tara pulling it out',
+      check: c => (c.pullGap != null && c.pullGaps >= 3 && c.pullGap > c.maxPullGap ? `${D(c.pullGap)} without a pull-out, a new record` : null) },
+
     // Records: can be won again every time they're beaten.
     { id: 'longest', name: 'Personal Best', icon: '🏆', rarity: 'epic', hint: 'Beat the longest stretch between drops',
       check: c => (c.gaps >= 4 && c.gap > c.maxGap ? `New record: ${D(c.gap)} between drops (was ${D(c.maxGap)})` : null) },
@@ -157,12 +170,17 @@ const TTA = (() => {
     const stickers = new Map();   // sticker id -> times
     const perDay = new Map();
     const c = { total: 0, news: 0, sames: 0, nights: 0, maxGap: 0, minGap: Infinity, gaps: 0, maxLife: 0, lives: 0,
+      pulls: 0, tapes: 0, aged: 0, pullGaps: 0, maxPullGap: 0,
       bestRun: { L: 0, R: 0 }, streak: 0, bestStreak: 0, alt: 0, sameLen: 0 };
-    let tubeStart = null, run = null, lastDay = null;
+    let tubeStart = null, run = null, lastDay = null, lastPull = null;
     evs.forEach((e, i) => {
       const prev = evs[i - 1];
       Object.assign(c, { e, i, prev, at: e.at, mins: hm(e.at), age: e.at - evs[0].at });
       c.total++; e.kind === 'new' ? c.news++ : c.sames++;
+      if (e.reason === 'pulled') c.pulls++;
+      if (e.reason === 'tape') c.tapes++;
+      if (e.reason === 'aged') c.aged++;
+      c.pullGap = e.reason === 'pulled' && lastPull ? e.at - lastPull : null;
       if (c.mins >= 1320 || c.mins < 300) c.nights++;
       c.gap = prev ? e.at - prev.at : null;
       const dk = dayKey(e.at);
@@ -175,6 +193,7 @@ const TTA = (() => {
 
       // Candidates: records and yearly awards earned right now, plus one-timers earned now or waiting.
       const now = [];
+      const justNow = new Set();
       for (const a of ACH) {
         const key = a.yearly ? `${a.id}-${e.at.getFullYear()}` : a.id;
         if ((a.once || a.yearly) && (granted.has(key) || pending.has(key))) continue;
@@ -182,8 +201,10 @@ const TTA = (() => {
         if (!detail) continue;
         if (a.once || a.yearly) pending.set(key, { def: a, detail, key });
         else now.push({ def: a, detail, key, fresh: true });
+        if (a.once || a.yearly) justNow.add(key);
       }
-      const cands = [...now, ...pending.values()].sort((x, y) =>
+      // Earned by this very entry beats an older one waiting in line, at the same rarity.
+      const cands = [...now, ...[...pending.values()].map(p => ({ ...p, fresh: justNow.has(p.key) }))].sort((x, y) =>
         RAR[y.def.rarity].n - RAR[x.def.rarity].n || (y.fresh ? 1 : 0) - (x.fresh ? 1 : 0));
       let award;
       if (cands.length) {
@@ -198,12 +219,14 @@ const TTA = (() => {
         stickers.set(s.id, n);
         award = { id: s.id, def: s, detail: n === 1 ? `New sticker! ${stickers.size} of ${STICKERS.length} collected` : `Duplicate · you have ${n}`, n, sticker: true };
       }
-      out.push({ ...award, at: e.at, eventId: e.id });
+      out.push({ ...award, at: e.at, eventId: e.id, ev: e });
 
       // Update running records after judging this entry.
       if (c.gap != null) { c.maxGap = Math.max(c.maxGap, c.gap); c.minGap = Math.min(c.minGap, c.gap); c.gaps++; }
       if (c.tubeLife != null) { c.maxLife = Math.max(c.maxLife, c.tubeLife); c.lives++; }
       if (e.kind === 'new') tubeStart = e.at;
+      if (c.pullGap != null) { c.maxPullGap = Math.max(c.maxPullGap, c.pullGap); c.pullGaps++; }
+      if (e.reason === 'pulled') lastPull = e.at;
       if (c.endedRun) c.bestRun[c.endedRun.side] = Math.max(c.bestRun[c.endedRun.side], c.endedRun.ms);
       if (!run || run.side !== e.side) run = { side: e.side, start: e.at };
       if (lastDay !== dk) { c.bestStreak = Math.max(c.bestStreak, c.streak); lastDay = dk; }
@@ -364,6 +387,9 @@ const TTA = (() => {
   .aw-hint { position: absolute; bottom: calc(26px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-weight: 800; font-size: 14px; opacity: .75; letter-spacing: .04em; }
   .aw-tools { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; justify-content: space-between; }
   .aw-tools button, .aw-tools a { border: 0; background: rgba(255,255,255,.16); color: #fff; border-radius: 999px; min-height: 44px; padding: 0 16px; font: 700 15px/44px var(--body); text-decoration: none; }
+  .aw-share { margin-top: 14px; border: 0; border-radius: 999px; min-height: 44px; padding: 0 20px; font: 700 15px/44px var(--body); color: #fff;
+    background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 3px 0 color-mix(in srgb, var(--c2) 70%, #000); }
+  .aw-share:active { transform: translateY(2px); box-shadow: none; }
   .aw-list { margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; font-weight: 700; color: #6d5170; max-height: 120px; overflow: auto; text-align: left; border-top: 1px solid #f3dbe3; padding-top: 10px; }
   .aw-list li { padding: 3px 0; }
   @media (prefers-reduced-motion: reduce) { .aw *, .aw { animation-duration: .01s !important; animation-delay: 0s !important; } .aw-rays { animation: none; } }`;
@@ -386,6 +412,31 @@ const TTA = (() => {
 
   const when = d => d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + TT.time(d);
 
+  // A fun brag for texting family: what happened with the tube, and what she won.
+  function shareText(aw) {
+    const e = aw.ev, r = RAR[aw.def.rarity];
+    const why = e && { pulled: 'after she yanked the old one out 🙈', tape: 'for a fresh tape job 🩹', aged: 'because the old one retired 🥳' }[e.reason];
+    const what = e ? (e.kind === 'new' ? 'a brand-new NG tube' : 'her NG tube re-dropped') : null;
+    const lines = [
+      what ? `Tara got ${what}${e ? ` (${TT.sideName(e.side).toLowerCase()} side)` : ''}${why ? ' ' + why : ''}, ${TT.dayName(aw.at).toLowerCase()} at ${TT.time(aw.at)}.` : null,
+      `${aw.sticker ? 'She pulled a sticker' : 'And she unlocked an achievement'}: ${aw.def.icon} ${aw.def.name}! ${'★'.repeat(r.stars)} ${r.label}`,
+      aw.detail,
+    ];
+    return lines.filter(Boolean).join('\n') + '\n✦ TaraTube';
+  }
+  async function share(aw, btn) {
+    const text = shareText(aw);
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+    } catch (err) { if (err && err.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); } catch {} t.remove();
+    }
+    btn.textContent = '✓ Copied!'; setTimeout(() => { btn.textContent = '📤 Share'; }, 1800);
+  }
+
   // capsule: play the lootbox build-up first (true after a fresh log, false when replaying from the cabinet).
   // history: optional list of dates this trophy was earned, shown under the card.
   function reveal(aw, { capsule = true, onClose, history } = {}) {
@@ -404,6 +455,7 @@ const TTA = (() => {
         <h3>${TT.esc(aw.def.name)}${aw.n > 1 && !aw.sticker ? ` <span style="color:#9a83a0;font-size:.7em">×${aw.n}</span>` : ''}</h3>
         <p>${TT.esc(aw.detail)}</p>
         <p class="when">Earned ${TT.esc(when(aw.at))}</p>
+        <button type="button" class="aw-share">📤 Share</button>
         ${history && history.length > 1 ? `<ul class="aw-list">${history.map(h => `<li>✦ ${TT.esc(when(h.at))}${h.detail ? ' — ' + TT.esc(h.detail) : ''}</li>`).join('')}</ul>` : ''}
       </div>
       <div class="aw-flash"></div>
@@ -454,6 +506,7 @@ const TTA = (() => {
         return;
       }
       if (ev.target.closest('.aw-cab')) return;
+      if (ev.target.closest('.aw-share')) { share(aw, ev.target.closest('.aw-share')); return; }
       if (stage < 2) open(true); else close();
     });
     return { close };
@@ -466,5 +519,5 @@ const TTA = (() => {
     return map;
   }
 
-  return { compute, forEvent, reveal, unlock, shelf, ACH, STICKERS, RAR, BY, muted };
+  return { shareText, compute, forEvent, reveal, unlock, shelf, ACH, STICKERS, RAR, BY, muted };
 })();

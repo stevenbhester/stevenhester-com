@@ -62,6 +62,13 @@
   .kind.new[aria-pressed="true"] { border-color: var(--blush); background: var(--blush-soft); transform: scale(1.02); }
   .kind.same[aria-pressed="true"] { border-color: var(--lilac); background: var(--lilac-soft); transform: scale(1.02); }
 
+  .reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .reasons button { border: 2px solid var(--line); background: var(--surface); border-radius: 16px; min-height: 52px; padding: 8px 10px;
+    display: flex; align-items: center; gap: 8px; text-align: left; font: 700 14.5px/1.15 var(--body); transition: .15s; }
+  .reasons button i { font-style: normal; font-size: 20px; }
+  .reasons button[aria-pressed="true"] { border-color: var(--peach); background: color-mix(in srgb, var(--peach) 25%, var(--surface)); transform: scale(1.02); }
+  .note-in { width: 100%; margin-top: 10px; border: 2px solid var(--line); background: var(--surface-2); border-radius: 14px; padding: 12px 14px; font-size: 16px; outline: none; }
+  .note-in:focus { border-color: var(--peach); }
   .row2 { display: flex; align-items: baseline; justify-content: space-between; }
   .hint { font-size: 12.5px; color: var(--muted); font-weight: 600; }
   .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 18px; padding: 5px; gap: 5px; }
@@ -159,6 +166,17 @@
   </section>
 
   <section class="card">
+    <p class="label">Why?</p>
+    <div class="reasons" role="group" aria-label="Reason">
+      <button type="button" data-reason="pulled" aria-pressed="false"><i>🙈</i>Tara pulled it out</button>
+      <button type="button" data-reason="tape" aria-pressed="false"><i>🩹</i>Replacing tape</button>
+      <button type="button" data-reason="aged" aria-pressed="false"><i>⏳</i>Tube aged out</button>
+      <button type="button" data-reason="other" aria-pressed="false"><i>💭</i>Other</button>
+    </div>
+    <input type="text" id="note" class="note-in" maxlength="500" placeholder="What happened? (optional)" hidden>
+  </section>
+
+  <section class="card">
     <div class="row2"><p class="label">Side</p><span class="hint" id="sideHint"></span></div>
     <div class="seg" role="group" aria-label="Side">
       <button type="button" data-side="L" aria-pressed="false">Left</button>
@@ -196,7 +214,7 @@
   $('brandStar').outerHTML = TT.STAR;
 
   let evs = TT.cached();
-  const st = { at: null, kind: null, side: null, len: null, saving: false };
+  const st = { at: null, kind: null, side: null, reason: null, len: null, saving: false };
 
   // ----- timers -----
   function timerHTML(ms) {
@@ -220,7 +238,7 @@
     $('recentCard').hidden = !last.length;
     $('recent').innerHTML = last.map(e => `<li>
       <span class="kind-pill ${e.kind}">${e.kind === 'new' ? 'New' : 'Same'}</span>
-      <span class="t">${TT.esc(TT.when(e.at))}<small>${TT.sideName(e.side)}${e.length_cm != null ? ' · ' + TT.cm(e.length_cm) : ''}</small></span>
+      <span class="t">${TT.esc(TT.when(e.at))}<small>${TT.sideName(e.side)}${e.reason ? ' · ' + TT.REASONS[e.reason][0] + ' ' + TT.esc(TT.reasonName(e.reason)) : ''}${e.length_cm != null ? ' · ' + TT.cm(e.length_cm) : ''}</small></span>
       <span class="ago">${TT.dur(Date.now() - e.at, { short: true })} ago</span></li>`).join('');
   }
 
@@ -263,15 +281,18 @@
   function renderChoices() {
     document.querySelectorAll('.kind').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === st.kind));
     document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === st.side));
+    document.querySelectorAll('.reasons button').forEach(b => b.setAttribute('aria-pressed', b.dataset.reason === st.reason));
+    $('note').hidden = st.reason !== 'other';
     const last = evs[evs.length - 1];
     $('sideHint').textContent = last ? (st.side === last.side ? 'same as last time' : `last time: ${TT.sideName(last.side).toLowerCase()}`) : '';
     const btn = $('logBtn');
-    btn.disabled = !st.kind || !st.side || st.saving;
+    btn.disabled = !st.kind || !st.reason || !st.side || st.saving;
     btn.className = 'big-btn' + (st.kind === 'same' ? ' same' : '');
-    btn.textContent = st.saving ? 'Saving…' : !st.kind ? 'Pick new or same' : !st.side ? 'Pick a side' : st.kind === 'new' ? '✦ Log new tube' : '✦ Log re-drop';
+    btn.textContent = st.saving ? 'Saving…' : !st.kind ? 'Pick new or same' : !st.reason ? 'Pick a reason' : !st.side ? 'Pick a side' : st.kind === 'new' ? '✦ Log new tube' : '✦ Log re-drop';
   }
   document.querySelectorAll('.kind').forEach(b => b.onclick = () => { st.kind = st.kind === b.dataset.kind ? null : b.dataset.kind; renderChoices(); });
   document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { st.side = b.dataset.side; renderChoices(); });
+  document.querySelectorAll('.reasons button').forEach(b => b.onclick = () => { st.reason = st.reason === b.dataset.reason ? null : b.dataset.reason; renderChoices(); });
 
   // ----- length -----
   function renderLen() {
@@ -293,16 +314,17 @@
 
   // ----- log -----
   $('logBtn').onclick = async () => {
-    if (!st.kind || !st.side || st.saving) return;
+    if (!st.kind || !st.reason || !st.side || st.saving) return;
     TTA.unlock(); // inside the tap, so the award can play sound after the save
     st.saving = true; renderChoices();
-    const body = { at: current().toISOString(), kind: st.kind, side: st.side, length_cm: st.len };
+    const note = st.reason === 'other' ? $('note').value.trim() || null : null;
+    const body = { at: current().toISOString(), kind: st.kind, side: st.side, reason: st.reason, length_cm: st.len, note };
     try {
       const { event } = await TT.api('/events', { method: 'POST', body });
       evs.push(TT.parse(event)); evs.sort((a, b) => a.at - b.at || a.id - b.id);
       TT.remember(evs);
       const wasNew = st.kind === 'new';
-      st.at = null; st.kind = null; st.len = null; $('len').value = lenStart();
+      st.at = null; st.kind = null; st.reason = null; $('note').value = ''; st.len = null; $('len').value = lenStart();
       if (navigator.vibrate) navigator.vibrate([15, 40, 15]);
       const award = TTA.forEvent(TTA.compute(evs), event.id);
       const done = () => TT.toast(wasNew ? 'New tube logged ✦' : 'Re-drop logged ✦', {
@@ -310,7 +332,7 @@
           try {
             await TT.api('/events/' + event.id, { method: 'DELETE' });
             evs = evs.filter(e => e.id !== event.id); TT.remember(evs);
-            st.kind = event.kind; st.side = event.side; st.len = event.length_cm;
+            st.kind = event.kind; st.side = event.side; st.reason = event.reason || null; $('note').value = event.note || ''; st.len = event.length_cm;
             const at = new Date(event.at); st.at = Date.now() - at > 60e3 ? at : null;
             renderAll(); TT.toast('Undone');
           } catch (err) { TT.toast(err.message, { err: true }); }

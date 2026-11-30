@@ -93,6 +93,8 @@ const TT = (() => {
   const toInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const sideName = s => (s === 'L' ? 'Left' : 'Right');
   const kindName = k => (k === 'new' ? 'New tube' : 'Same tube');
+  const REASONS = { pulled: ['🙈', 'Tara pulled it out'], tape: ['🩹', 'Replacing tape'], aged: ['⏳', 'Tube aged out'], other: ['💭', 'Other'] };
+  const reasonName = r => (REASONS[r] ? REASONS[r][1] : '');
   const cm = v => (v == null ? '' : `${String(v).replace(/\.0$/, '')} cm`);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -174,5 +176,5 @@ const TT = (() => {
     return out;
   }
 
-  return { api, events, cached, remember, parse, askKey, stats, dur, durParts, dayStart, dayName, time, when, shortDate, toInput, sideName, kindName, cm, esc, toast, sky, STAR, MIN, HOUR, DAY, store };
+  return { REASONS, reasonName, api, events, cached, remember, parse, askKey, stats, dur, durParts, dayStart, dayName, time, when, shortDate, toInput, sideName, kindName, cm, esc, toast, sky, STAR, MIN, HOUR, DAY, store };
 })();
