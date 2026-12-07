@@ -13,7 +13,7 @@ import { RANKS, rankAt, HONOURS, honour, drawCard, duo } from './titles.js';
 import { seeded, hash, finger } from './util.js';
 
 const MODES = { glass, overlap };
-const BUILD = 13;
+const BUILD = 14;
 const AHEAD = 2;   // how many levels past the first unsolved one are open
 const root = document.getElementById('root'), modal = document.getElementById('modal');
 
@@ -31,7 +31,7 @@ const KEY = 'lightbox:v1';
 // served: homes with a window put in, and its colour. honours: titles earned, with when. wear: the one being worn.
 // stats: running counts some honours need.
 const fresh = () => ({ v13: true, solved: { overlap: {}, glass: {} }, saves: {}, musicVol: 0.8, sfxVol: 0.8, haptics: 'medium', hintMode: 'explain', hintLimit: true, colours: 'hint',
-  playMode: 'tap', glassColour: true, lockDrag: true, bld: null, restored: {}, endless: { overlap: 0, glass: 0 }, seenHelp: {}, at: {}, mosaics: {}, xp: 0, spins: 0,
+  playMode: 'tap', glassColour: true, lockDrag: true, halfGlow: false, bld: null, restored: {}, endless: { overlap: 0, glass: 0 }, seenHelp: {}, at: {}, mosaics: {}, xp: 0, spins: 0,
   calls: 0, jobs: { board: [], next: 0 }, served: {}, honours: {}, wear: null, stats: { clean: 0, triples: 0, cold: 0, plain: 0, streak: 0, day: '' } });
 function load() {
   try {
@@ -350,7 +350,7 @@ function playScreen(r) {
   play = { r, key, game, cv, ctx, size, puzzle, title, sub, lit: false, time: ms ? ms.t : (saved && saved.t) || 0, helped: ms ? ms.h : !!(saved && saved.h), hp: ms ? ms.hp : saved && saved.hp != null ? saved.hp : 3, sw, mosaic, ms, shown: false, job, slips: 0, revived: false, news: [] };
   if (r.kind === 'level') { S.at[r.mode] = r.i; if (isGlass) S.bld = chapterIndex(r.i); }
   window.scrollTo(0, 0);
-  if (isGlass) { game.plain = !S.glassColour; game.switchMode = sw; game.onMistake = mistake; game.lockLine = !!S.lockDrag; }
+  if (isGlass) { game.plain = !S.glassColour; game.switchMode = sw; game.onMistake = mistake; game.lockLine = !!S.lockDrag; game.halfGlow = S.halfGlow === true; }
   // The first two windows point at each move and say why, so the rules can be picked up by doing.
   game.coach = r.kind === 'level' && r.i < 2 && !S.solved[r.mode][M.levels[r.i].id];
   if (game.drag) cv.classList.add('slides');
@@ -402,7 +402,7 @@ function refresh() {
   const g = play.game, hud = document.getElementById('hud');
   if (hud && g.won) hud.innerHTML = `<span>Solved</span><span>${clock(play.time)}</span>`;
   else if (hud) hud.innerHTML = `${play.sw ? heartRow(play.hp) : `<span>Undecided <strong>${g.left}</strong></span>`}<span>Hints <strong>${S.hintLimit ? g.hints : '∞'}</strong></span>`;
-  if (play.r.mode === 'glass') { g.plain = !S.glassColour; g.lockLine = !!S.lockDrag; }
+  if (play.r.mode === 'glass') { g.plain = !S.glassColour; g.lockLine = !!S.lockDrag; g.halfGlow = S.halfGlow === true; }
   g.colours = g.coach || g.won || S.colours === 'on' || (S.colours === 'hint' && play.lit);
 }
 // A wrong pane in nonogram play: it has been put right already. Lose a heart, or with none left, choose what next.
@@ -677,6 +677,7 @@ function settings() {
     <h4>Play</h4>
     <div class="row tall"><span>Stained Glass controls<small>${esc(MODE_NOTE[S.playMode])}</small></span>${seg('playMode', [['tap', 'Tap to cycle'], ['switch', 'Nonogram play']])}</div>
     <div class="row tall"><span>Lock drag to row/column<small>A slide keeps to the row or column it sets off along.</small></span>${seg('lockDrag', [[false, 'Off'], [true, 'On']])}</div>
+    <div class="row tall"><span>Half-done glow<small>A number glows when all its light is in, and gets a shadow when all its dark is in.</small></span>${seg('halfGlow', [[false, 'Off'], [true, 'On']])}</div>
     <div class="row tall"><span>Glass while playing<small>Finished windows always show their colours.</small></span>${seg('glassColour', [[true, 'In colour'], [false, 'Plain']])}</div>
     <h4>Sound and feel</h4>
     ${slider('musicVol', 'Music')}${slider('sfxVol', 'Sound effects')}

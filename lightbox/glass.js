@@ -315,7 +315,7 @@ export class Game {
     // Nonogram play: `switchMode` on means a tap puts down whatever the switch is on (`tool`: 1 lit, 2 dark) and a wrong
     // one is put right at once and reported through `onMistake`. `plain` shows lit glass in one plain colour until the
     // window is finished.
-    this.switchMode = false; this.lockLine = false; this.tool = 1; this.onMistake = null; this.plain = false; this.miss = -1; this.missT = 0;
+    this.switchMode = false; this.lockLine = false; this.halfGlow = false; this.tool = 1; this.onMistake = null; this.plain = false; this.miss = -1; this.missT = 0;
   }
   // Nonogram play: put `v` on pane q. A wrong one is corrected and counted. Returns false on a mistake.
   place(q, v) {
@@ -511,7 +511,7 @@ export class Game {
       else if (mark) { const w = Math.min(26, k < N ? 26 : C - 2), h = Math.min(24, k < N ? C - 2 : 24); ctx.fillStyle = '#3b3346'; rr(ctx, x - w / 2, y - h / 2, w, h, Math.min(w, h) / 2.4); ctx.fill(); }
       // Half done: every lit square is in (what is left is all dark) shows as a warm glow behind the number; every
       // dark square is in (what is left is all lit) shows as a soft shadow. Either way there is one easy thing left to do.
-      if (un && !bad && !hint && !mark && !g.won && (lit === ln.target || lit + un === ln.target)) {
+      if (g.halfGlow && un && !bad && !hint && !mark && !g.won && (lit === ln.target || lit + un === ln.target)) {
         const warm = lit === ln.target, halo = ctx.createRadialGradient(x, y, 2, x, y, 15);
         halo.addColorStop(0, warm ? 'rgba(255,190,50,.75)' : 'rgba(47,42,61,.34)'); halo.addColorStop(0.55, warm ? 'rgba(255,190,50,.4)' : 'rgba(47,42,61,.2)'); halo.addColorStop(1, warm ? 'rgba(255,190,50,0)' : 'rgba(47,42,61,0)');
         ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2); ctx.fill();

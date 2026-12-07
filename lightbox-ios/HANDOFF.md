@@ -1,5 +1,10 @@
 # Lightbox: handoff
 
+## Update, 6 December 2026 (build 14, on `main`)
+
+- The half-done glow behind line numbers is now a setting, **off by default** (it gave too much away). Settings,
+  under Stained Glass controls. Build 13 and 14 are committed to `main` and live on the site.
+
 ## Update, 6 December 2026 (build 13, same branch, nothing committed)
 
 - **The town is a map.** `#/` is now a town you drag around (`map.js`, one canvas). Buildings stand in five districts

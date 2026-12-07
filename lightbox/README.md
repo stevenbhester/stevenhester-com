@@ -114,6 +114,8 @@ Open from the gear on home, on a level list, or mid-puzzle.
   says why: the default), or *fills in* (makes the move and says why). A wrong move is always undone first.
 - **Hints a puzzle**: 3 (restarting gives 3 more) or no limit. Any hint costs the puzzle its star.
 - **Numbers change colour**: never, always, or only from a hint until the next move (the default).
+- **Lock drag to row/column**: a slide keeps to the line it sets off along. On by default.
+- **Half-done glow**: the glow and shadow behind a line's number when one kind of square is all in. Off by default: it gives a lot away.
 
 ## Not done yet
 
