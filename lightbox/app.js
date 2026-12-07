@@ -13,7 +13,7 @@ import { RANKS, rankAt, HONOURS, honour, drawCard, duo } from './titles.js';
 import { seeded, hash, finger } from './util.js';
 
 const MODES = { glass, overlap };
-const BUILD = 15;
+const BUILD = 16;
 const AHEAD = 2;   // how many levels past the first unsolved one are open
 const root = document.getElementById('root'), modal = document.getElementById('modal');
 
@@ -81,6 +81,14 @@ const sfx = {
   reel: () => { blip(900 + Math.random() * 300, 0.025, 'square', 0.03); },
   stop: () => { blip(330, 0.09, 'triangle', 0.12); buzz(10); },
   jackpot: () => { buzz(40, 'success'); [0, 4, 7, 12, 16, 19, 24].forEach((k, j) => setTimeout(() => blip(523 * Math.pow(2, k / 12), 0.16, 'triangle', 0.09), j * 70)); },
+  // The promotion: a rattle that speeds up, glass breaking, then a fanfare.
+  rattle: () => { for (let j = 0; j < 9; j++) setTimeout(() => blip(700 + j * 60, 0.03, 'square', 0.025), j * j * 11); },
+  shatter: () => { buzz(50, 'success'); for (let j = 0; j < 12; j++) setTimeout(() => blip(1800 + Math.random() * 2400, 0.06 + Math.random() * 0.08, 'triangle', 0.05, 0.6), j * 22 + Math.random() * 20); },
+  fanfare: () => {
+    [0, 4, 7, 12].forEach((k, j) => setTimeout(() => blip(392 * Math.pow(2, k / 12), 0.18, 'sawtooth', 0.05), j * 95));
+    setTimeout(() => [0, 4, 7, 12, 16].forEach(k => blip(392 * Math.pow(2, k / 12), 0.9, 'triangle', 0.045)), 420);
+  },
+  climb: i => { blip(523 * Math.pow(2, SCALE[(i + 2) % SCALE.length] / 12), 0.09, 'triangle', 0.07); buzz(8); },
   rank: () => { buzz(40, 'success'); [0, 4, 7, 12, 7, 12, 16].forEach((k, j) => setTimeout(() => blip(392 * Math.pow(2, k / 12), 0.22, 'sawtooth', 0.05), j * 110)); },
 };
 
@@ -569,29 +577,66 @@ function spin() {
       : play.job ? `<button class="btn green" data-go="#/">Back to the town ›</button>${S.jobs.board.length ? '<button class="btn ghost" data-act="jobs">More house calls</button>' : ''}`
       : `${more ? `<button class="btn green" data-act="next">${k >= 0 ? 'Back to the building ›' : 'Next ›'}</button>` : ''}${k >= 0 ? '' : `<button class="btn ghost" data-act="tomap">All levels</button>`}`;
     // A promotion gets its card. Badges only show in the row under the rank bar.
-    if (rankAt(S.xp) > rankAt(before)) play.news.unshift({ kind: 'rank', k: rankAt(S.xp) });
+    if (rankAt(S.xp) > rankAt(before)) play.news.unshift({ kind: 'rank', k: rankAt(S.xp), from: rankAt(before) });
     persist();
-    if (play.news.length) setTimeout(showNews, 1100);
+    if (play.news.length) setTimeout(showNews, 1500);
   }, (1.1 + 2 * 0.45) * 1000 + 150);
 }
-// The rank bar on the win screen fills from the old experience to the new.
+// The rank bar on the win screen fills from the old experience to the new. On a promotion it fills the old rank's bar
+// right up and flares, and the promotion takes over from there.
 function showRank(from, to) {
   const el = document.getElementById('rankrow'); if (!el) return;
-  const a = rankInfo(from), b = rankInfo(to), same = a.k === b.k;
-  el.innerHTML = `${medal(b.k)}<div><b>${esc(b.name)}</b><i class="xpbar"><i id="xpfill" style="width:${((same ? a.frac : 0) * 100).toFixed(1)}%"></i></i><small>${b.last ? 'Top rank' : `${b.need - b.into} to ${esc(RANKS[b.k + 1][1])}`}</small></div>`;
-  requestAnimationFrame(() => requestAnimationFrame(() => { const f = document.getElementById('xpfill'); if (f) f.style.width = `${(b.frac * 100).toFixed(1)}%`; }));
+  const a = rankInfo(from), b = rankInfo(to), up = b.k > a.k, c = up ? a : b;
+  el.classList.remove('full');
+  el.innerHTML = `${medal(c.k)}<div><b>${esc(c.name)}</b><i class="xpbar"><i id="xpfill" style="width:${(a.frac * 100).toFixed(1)}%"></i></i><small>${up ? 'Rank up!' : b.last ? 'Top rank' : `${b.need - b.into} to ${esc(RANKS[b.k + 1][1])}`}</small></div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => { const f = document.getElementById('xpfill'); if (f) f.style.width = `${up ? 100 : (b.frac * 100).toFixed(1)}%`; }));
+  if (up) setTimeout(() => { el.classList.add('full'); sfx.rattle(); }, 700);
 }
-// A promotion: a card over the win screen, with a way to share it.
+// A promotion, as a little show: the old rank's medal rattles and breaks, the new one lands in a shower of glass,
+// then the ladder climbs to the new rung and shows the next one. A tap skips to the end. Then it can be shared.
 function showNews() {
   if (!play || !play.news.length) return;
   const w = document.getElementById('win'); if (!w || w.querySelector('.promo')) return;
-  const n = play.news.shift();
-  sfx.rank();
-  const el = document.createElement('div'); el.className = 'promo';
-  el.innerHTML = `<div class="promo-card"><div class="rays"></div><small>Promoted!</small>${medal(n.k, true)}<h2>${esc(RANKS[n.k][1])}</h2><p>${esc(RANKS[n.k][2])}</p>
-    <button class="btn spin" data-act="share" data-kind="rank" data-id="${n.k}">Share this</button>
-    <button class="btn green" data-act="promo-ok">${play.news.length ? 'Next ›' : 'Onward'}</button></div>`;
+  const n = play.news.shift(), k = n.k, from = n.from ?? k - 1, me = rankInfo(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [ca, cb] = duo(from), cols = ['#ff8a3d', '#ffc53d', '#35c27a', '#4d8dff', '#a26bf5', '#ff5d5d', '#fff3d6'];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const shards = still ? '' : Array.from({ length: 18 }, (_, j) => { const t = j / 18 * 6.283 + rnd(-.2, .2), d = rnd(120, 260);
+    return `<i style="--x:${(Math.cos(t) * d).toFixed(0)}px;--y:${(Math.sin(t) * d).toFixed(0)}px;--r:${rnd(-540, 540).toFixed(0)}deg;--c:${j % 2 ? ca : cb};--s:${rnd(10, 22).toFixed(0)}px"></i>`; }).join('');
+  const confetti = still ? '' : Array.from({ length: 46 }, () =>
+    `<i style="left:${rnd(0, 100).toFixed(1)}%;--c:${cols[(Math.random() * cols.length) | 0]};--d:${rnd(0, 1.1).toFixed(2)}s;--t:${rnd(2.2, 3.6).toFixed(2)}s;--w:${rnd(-60, 60).toFixed(0)}px;--r:${rnd(360, 1080).toFixed(0)}deg;--s:${rnd(7, 13).toFixed(0)}px"></i>`).join('');
+  // The whole ladder, top rank first, to scroll through.
+  const top = RANKS.length - 1;
+  const rung = q => `<li data-q="${q}" class="${q < from ? 'past' : q === from ? 'now' : q === k + 1 ? 'next goal' : 'next'}">${medal(q)}<div><b>${esc(RANKS[q][1])}</b><small>${q === k + 1 ? 'Next' : q > k ? `${RANKS[q][0]} experience` : ''}</small></div><span class="tick">✓</span></li>`;
+  const rungs = []; for (let q = top; q >= 0; q--) rungs.push(rung(q));
+  const nextLine = `<span>${me.last ? 'The top of the ladder. Every sunrise is yours.' : `<b>${me.need - me.into}</b> experience to <b>${esc(RANKS[me.k + 1][1])}</b>`}</span>`;
+  const el = document.createElement('div'); el.className = 'promo levelup';
+  el.innerHTML = `<div class="lu-flash"></div><div class="lu-confetti">${confetti}</div>
+    <div class="promo-card"><div class="rays"></div>
+      <div class="lu-medals"><span class="lu-old">${medal(from, true)}</span><span class="lu-shards">${shards}</span><span class="lu-new">${medal(k, true)}</span></div>
+      <small class="lu-kicker">Promoted!</small>
+      <h2 class="lu-name">${esc(RANKS[k][1])}</h2>
+      <p class="lu-quip">${esc(RANKS[k][2])}</p>
+      <div class="lu-ladder"><ol>${rungs.join('')}</ol></div>
+      <div class="lu-next">${nextLine}${me.last ? '' : `<i class="xpbar"><i style="width:${(me.frac * 100).toFixed(1)}%"></i></i>`}</div>
+      <div class="lu-btns"><button class="btn spin" data-act="share" data-kind="rank" data-id="${k}">Share this</button>
+      <button class="btn green" data-act="promo-ok">${play.news.length ? 'Next ›' : 'Onward'}</button></div></div>`;
   w.appendChild(el);
+  const list = el.querySelector('.lu-ladder'), li = q => list.querySelector(`li[data-q="${q}"]`);
+  const centre = (q, smooth) => { const r = li(q); if (r) list.scrollTo({ top: r.offsetTop - list.clientHeight / 2 + r.offsetHeight / 2, behavior: smooth ? 'smooth' : 'auto' }); };
+  centre(from, false);
+  // The show, step by step. Each step is [when, what]; a tap runs whatever is left at once.
+  const steps = [[0, () => el.classList.add('s1')],
+    [still ? 200 : 1000, () => { el.classList.add('s2'); sfx.shatter(); setTimeout(sfx.fanfare, 120); }],
+    [1500, () => el.classList.add('s3')],
+    [2300, () => el.classList.add('s4')]];
+  let at = 2700;
+  for (let q = from + 1; q <= k; q++, at += 380) steps.push([at, ((q, j) => () => { const p = li(q - 1); if (p) { p.classList.remove('now'); p.classList.add('past'); } const r = li(q); if (r) { r.classList.remove('next'); r.classList.add('now', 'arrive'); } centre(q, true); sfx.climb(j); })(q, q - from)]);
+  steps.push([at + 300, () => { el.classList.add('s5'); const g = list.querySelector('.goal'); if (g) g.classList.add('beckon'); }]);
+  const timers = steps.map(([t, f]) => setTimeout(() => { f(); f.done = true; }, t));
+  el.addEventListener('click', e => {
+    if (el.classList.contains('s5') || e.target.closest('button')) return;
+    timers.forEach(clearTimeout); steps.forEach(([, f]) => { if (!f.done) { f.done = true; f(); } }); el.classList.add('quick'); centre(k, false);
+  });
 }
 // Badges earned on this job: a quiet row on the win screen. They are all kept on the badge page.
 function showBadges() {
@@ -888,7 +933,7 @@ document.addEventListener('click', e => {
   else if (a === 'next') next();
   else if (a === 'next-piece') route();
   else if (a === 'tomap') go(play && play.r.mode === 'overlap' ? '#/overlap' : '#/');
-  else if (a === 'promo-ok') { const p = b.closest('.promo'); if (p) p.remove(); showNews(); }
+  else if (a === 'promo-ok') { const p = b.closest('.promo'); if (p) { if (p.classList.contains('levelup')) showRank(S.xp, S.xp); p.remove(); } showNews(); }
   else if (play && a === 'undo') { if (play.game.undo()) { play.lit = false; sfx.tick(); say(play.game.focus >= 0 ? play.game.lineInfo() : ''); afterMove(); } }
 });
 // Volume sliders: music follows the finger; sound effects play a tick at the new level when let go.

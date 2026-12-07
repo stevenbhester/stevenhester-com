@@ -25,7 +25,7 @@ letters wait on houses in the town, each a small window for a named neighbour, w
 the window on their house.
 
 Finishing levels earns experience for the player's **glazier rank** (30 of them), and feats, buildings and districts
-earn **badges** (45, called honours in `titles.js`). A promotion shows a card; badges appear quietly in a row on the
+earn **badges** (45, called honours in `titles.js`). A promotion plays a short show (the old medal breaks, the new one lands, the whole ladder climbs to the new rung and points at the next) and ends on a card to share; badges appear quietly in a row on the
 win screen and are kept on the badge page, opened from the button beside Settings on the town map. Either can be
 shared as a picture. After each win the **Lucky Kiln** spins three reels of gems, and a pair, a triple or
 three sunstones multiplies that win's experience by 2, 3 or 5.
