@@ -15,7 +15,7 @@ export const blurb = 'Switch on the right shapes. See what they were hiding.';
 export const endlessName = 'Sketches', endlessOne = 'Sketch';
 export const howto = [
   'A number counts the switched-on shapes under it.',
-  'Tap: on. Tap again: off (dashed). Tap again: clear.',
+  'Tap: on. Tap again: off (dashed). Tap again: clear. Or hold a shape to mark it off in one go.',
   'Stuck? Imagine a shape on. If a number breaks, that shape is off.',
   'Where shapes overlap, a tap goes to the smallest one.',
 ];
@@ -344,20 +344,32 @@ export class Game {
     if (this.won) return false;
     const i = this.pickAt(x, y); if (i < 0) return false;
     this.hist.push(this.st.slice());
-    this.st[i] = (this.st[i] + 1) % 3; this.pop[i] = 1; this.hintK = [];
+    this.st[i] = (this.st[i] + 1) % 3; this.pop[i] = 1; this.hintK = []; this.pressed = this.st[i] === 1 ? i : -1;
     if (this.st[i] === 1) this.sfx.on(i); else this.sfx.off(this.st[i] === 2);
     this.check(); return true;
   }
+  // The finger stays down on a shape it has just switched on: mark it off instead.
+  hold() {
+    const i = this.pressed; if (this.won || !(i >= 0) || this.st[i] !== 1) return false;
+    this.st[i] = 2; this.pop[i] = 1; this.pressed = -1; this.sfx.off(true); this.check(); return true;
+  }
+  release() { this.pressed = -1; }
   check() { if (!this.won && this.solved()) { this.won = true; this.st = this.st.map(v => v || 2); this.fx.confetti(W); this.sfx.win(); } }
   undo() { if (this.won || !this.hist.length) return false; this.st = this.hist.pop(); this.hintK = []; return true; }
   clear() { if (this.won) return; this.hist.push(this.st.slice()); this.st.fill(0); this.hintK = []; }
   // Returns a line of advice, or null when there is nothing to say.
-  hint() {
+  hint(mode = 'explain') {
     if (this.won) return null;
     const wrong = this.st.findIndex((v, s) => v && (v === 1) !== this.p.sol[s]);
     if (wrong >= 0) { this.hist.push(this.st.slice()); this.st[wrong] = 0; this.flash = wrong; this.flashT = 1; return 'That shape was wrong, so it is undecided again.'; }
     const f = force(this.p.clues, this.st, true); if (!f) return null;
     this.hintK = f.ks; this.hintT = 0;
+    if (mode === 'nudge') return f.ks.length > 1 ? 'Look at the glowing numbers together.' : 'Look at the glowing number. Something under it is sure now.';
+    if (mode === 'fill') {
+      const s = f.on.length ? f.on[0] : f.off[0], v = f.on.length ? 1 : 2;
+      this.hist.push(this.st.slice()); this.st[s] = v; this.pop[s] = 1; if (v === 1) this.sfx.on(s); else this.sfx.off(true); this.check();
+      return this.won ? '' : `That shape is sure to be ${v === 1 ? 'on' : 'off'}. Done for you.`;
+    }
     if (f.tried !== undefined) { this.flash = f.tried; this.flashT = 1.6; return `Try the flashing shape ${f.on.length ? 'off' : 'on'}: this number stops working. So it must be ${f.on.length ? 'on' : 'off'}.`; }
     if (f.ks.length > 1) return 'Compare these two numbers. The shapes under only one of them are settled.';
     return f.on.length ? 'This number needs every undecided shape under it.' : 'This number is already full, so the rest under it are off.';

@@ -4,7 +4,7 @@ import WebKit
 /// The game is the web app in the bundled "lightbox" folder, shown in a web view.
 /// Nothing is fetched from the internet: `BundledFiles` hands the web view its files straight from the app,
 /// under the made-up address lightbox://app/, so the game works offline and keeps its saved progress.
-/// This shell adds the phone's haptics.
+/// This shell adds the phone's haptics and its share sheet.
 final class GameWeb: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate {
     static let scheme = "lightbox"
     let webView: WKWebView
@@ -45,7 +45,25 @@ final class GameWeb: NSObject, ObservableObject, WKScriptMessageHandler, WKNavig
     // MARK: messages from the page
     func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any] else { return }
-        if let kind = body["haptic"] as? String { Haptics.play(kind) }
+        if let kind = body["haptic"] as? String { Haptics.play(kind, strength: (body["strength"] as? Double) ?? 0.5) }
+        if let picture = body["share"] as? String { share(picture, text: body["text"] as? String) }
+    }
+
+    /// The game drew a card for a title just earned and sent it as a PNG data URL. Hand it to the share sheet.
+    private func share(_ dataURL: String, text: String?) {
+        guard let comma = dataURL.firstIndex(of: ","),
+              let data = Data(base64Encoded: String(dataURL[dataURL.index(after: comma)...])),
+              let image = UIImage(data: data) else { return }
+        var items: [Any] = [image]
+        if let text, !text.isEmpty { items.append(text) }
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        // On an iPad the sheet is a popover and needs somewhere to point.
+        sheet.popoverPresentationController?.sourceView = webView
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 1, height: 1)
+        sheet.popoverPresentationController?.permittedArrowDirections = []
+        var top = webView.window?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        top?.present(sheet, animated: true)
     }
 
     // MARK: navigation
@@ -105,6 +123,7 @@ final class BundledFiles: NSObject, WKURLSchemeHandler {
         case "svg": return "image/svg+xml"
         case "png": return "image/png"
         case "woff2": return "font/woff2"
+        case "m4a": return "audio/mp4"
         default: return "application/octet-stream"
         }
     }
@@ -117,12 +136,17 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { target?.userContentController(c, didReceive: m) }
 }
 
+/// strength runs from 0 (off) to 1, set in the game's settings. Taps are a light knock at that strength; a win is the
+/// system's success pattern, which has no strength of its own, so it is left out only when haptics are off.
 enum Haptics {
-    private static let selection = UISelectionFeedbackGenerator()
+    private static let soft = UIImpactFeedbackGenerator(style: .soft)
+    private static let firm = UIImpactFeedbackGenerator(style: .rigid)
     private static let notify = UINotificationFeedbackGenerator()
-    static func play(_ kind: String) {
+    static func play(_ kind: String, strength: Double) {
+        guard strength > 0 else { return }
+        let s = CGFloat(min(1, strength))
         switch kind {
-        case "tick": selection.selectionChanged(); selection.prepare()
+        case "tick": (s > 0.6 ? firm : soft).impactOccurred(intensity: s > 0.6 ? s : 0.35 + s); soft.prepare()
         case "success": notify.notificationOccurred(.success)
         case "warning": notify.notificationOccurred(.warning)
         case "error": notify.notificationOccurred(.error)

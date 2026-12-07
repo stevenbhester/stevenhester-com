@@ -1,5 +1,102 @@
 # Lightbox: handoff
 
+## Update, 6 December 2026 (build 13, same branch, nothing committed)
+
+- **The town is a map.** `#/` is now a town you drag around (`map.js`, one canvas). Buildings stand in five districts
+  (The Green, The Shore, High Town, Market Quarter, The Heights); a district lifts out of the fog when every building
+  in the one before is restored. Tapping a building opens the 3D view of it (`#/b/k`), which no longer has arrows.
+  Restored buildings come alive: flags, chimney smoke, people on the roads, the train, boats, the plane, the
+  lighthouse beam, the windmill's sails.
+- **House calls replace the masks.** Three letters wait on houses in the town. Each is a small job for a named
+  neighbour (a rosette, a panel or a crest, made by `glass.makeJob`), they never run out, and a finished one leaves
+  a thank-you note and a coloured window on that house.
+- **Six more buildings, 78 more levels** (175 in all): Corner Bakery, Windmill, Grand Station, Observatory, Playhouse
+  Theatre, Crystal Conservatory, each with twelve windows and a mosaic. Their pictures are in `tools/pictures-a.js`
+  and `tools/pictures-b.js`. `cut-glass.mjs` plans them as a second wave after the first 97, which are byte for byte
+  what they were, so saved progress is untouched.
+- **Titles** (`titles.js`): 30 ranks and 45 honours (feats, one per building, one per district). Earning one shows a
+  card with Share and Wear. Share draws a 1080 x 1350 card and hands it to the phone's share sheet through the new
+  `share` message in `GameWeb.swift` (`project.yml` gained the photo-saving permission text for "Save Image").
+  The rank ladder is longer than before, so an old save lands on a different rank name for the same XP.
+- **Sliding** picks its row or column from the way the finger travels from where it pressed (about half a square),
+  not from the first square crossed, which is what let presses near an edge pick the wrong line. On by default.
+- **Half-done lines**: a number gets a warm glow when all its light is in but squares are still undecided, and a
+  soft shadow when everything left must be light.
+- **Icon**: five ideas in `lightbox/tools/icon-concepts.html`. None is in use; the app still has the old icon.
+- Not yet tried on a phone: the share sheet, and how smoothly the map scrolls. `.claude/launch.json` (repo root,
+  untracked) is only a local test server setting.
+
+## Update, 28 November 2026 (build 12, same branch)
+
+- A row or column number fades once nothing in that line is undecided.
+- The nonogram switch shows a sun and a moon instead of the words, and has spoken labels for VoiceOver.
+- In nonogram play a faint diamond lattice sits behind the screen: pale with white lines on light, slightly dimmer
+  with dark lines on dark, crossfading over 0.7 s.
+- Losing a heart: a big heart breaks in two over the board with "N hearts left", the board jolts with a red edge,
+  a low two-note sound and a second haptic play, and taps and slides pause for 0.65 s.
+- Tick marks just outside the grid split lines into groups: 5 on 10 and 15, 4 on 8 and 12, 3 on 6 and 9.
+
+## Update, 28 November 2026 (build 11, same branch)
+
+- Every window in an unlocked building is playable, in any order. A building unlocks when the one before it is fully
+  restored (or if a window in it was already fixed under the old rules, so no save loses anything). Locked buildings
+  can't be viewed; the next-arrow shows a padlock instead. Overlap keeps its old "two ahead" rule.
+- Unfinished windows glow much more: warm lit glass, a stronger pulsing halo, and a staggered sweep of light.
+
+## Update, 28 November 2026 (build 10, same branch)
+
+- **The map is replaced by a town** (`lightbox/town.js`): eight buildings in CSS 3D, one per chapter. Levels are the
+  windows: cracked (fixable now), boarded (not yet) or glowing with the finished picture. Drag to turn the building;
+  the hint line says which way the next cracked windows are. A finished building gets a lap of honour and the next
+  job opens. After a win, "Back to the building" returns to it, facing the window just fixed.
+- **Lock drag to row/column** setting.
+- Checked in a phone-sized browser (all eight buildings, turning, tapping a window, the lock) and by `replay.mjs`.
+
+## Update, 28 November 2026 (build 9, same branch)
+
+- **The map is home.** Stained Glass levels sit on a winding lead line up eight chapters with their own skies; the
+  daily puzzles are gone. Overlap and the endless Masks are in the dock at the bottom.
+- **97 levels, was 64:** 26 new pictures and 7 mosaics (commissions made of 4, 9 or 16 grids). The order is planned
+  like training (see the README and `tools/cut-glass.mjs`), not a ramp.
+- **Nonogram play** with 3 hearts and an out-of-hearts choice; **plain glass** option; **grid size** in the corner.
+- **Ranks and the Lucky Kiln**: experience per win, multiplied by a three-reel spin; promotions get their own screen.
+- Checked in a phone-sized browser and by `tools/replay.mjs` (every level and mosaic tile, in both control styles).
+  Not felt on a phone yet.
+
+## Update, 28 November 2026 (build 8, same branch)
+
+- **Stained Glass is the main game.** Home leads with it: a big card with a "Next window" (or "Keep going") button
+  straight into play. Overlap sits below as the side game.
+- **New settings** (gear on home, level lists and in play): music and sound-effect volume sliders, haptic strength
+  (off/light/medium/strong, passed to the native shell as `strength`), hint mode (nudge/explain/fill in), and a
+  3-hint limit or none. See the README's Settings section.
+- **Polish:** screens and sheets ease in, the next level to play is ringed in the list, progress and star counts on
+  the list, "Next" skips to the next unsolved open level. Checked in a phone-sized browser; haptic strength only on
+  a real phone.
+
+## Update, 22 November 2026 (build 7, on branch `lightbox-build-7`, not yet on `main` or the website)
+
+- **The iPhone app builds and runs.** The one build error: on a Mac's disk the program file `Lightbox` and the game
+  folder `lightbox` were the same path, so the program file is now `LightboxApp` (`EXECUTABLE_NAME` in `project.yml`).
+- **`install.sh` with no argument picks the first paired iPhone**, which on this Mac is Erin's. Pass a device ID.
+- **Build 6 is on both phones** by cable; build 7 on Steven's. TestFlight is not set up: the upload fails until the
+  app exists in App Store Connect (bundle ID `com.stevenhester.lightbox`).
+- **Stained Glass has 64 windows, was 33**, up to 15 × 15, in sets by size. Every window in build 6 turned out to be
+  as easy as its picture allowed (2 to 5 rounds of obvious steps), because the tool kept the cut with the fewest
+  panes. The tool now aims each window at a place on a curve; the last ones take 20 to 28 rounds. Several old
+  pictures had their eyes, stripes and seeds turned into dark glass so they could be made harder.
+- **New in play**: slide to light several panes, hold to cross out, the row and column under the finger are tinted,
+  tap a number for its line's count, hints that give the reason, guided first windows, a light sweep when a window
+  is finished, best times and a star for no hints, "Keep going" on the home screen.
+- **Overlap is unchanged** apart from hold-to-mark-off. Fourteen new pictures are in `lightbox/tools/overlap-drafts.js`;
+  nine built into levels, five did not, and none has been looked at on screen.
+- **The music is new** (24 November): three minutes, D minor, 85 bpm, a laid-back reggae-tinged feel asked for by Steven
+  with a reference track. Nothing is copied from it. The older tune described below is gone. Nobody has listened to
+  the new one yet either: it was checked by measurement (length, key, tempo, loudness, a clean loop seam).
+- Nothing below about the first build is still open, except the checks on a real phone.
+
+The rest of this file is the original handoff from the cloud session.
+
 Written at the end of a cloud session that could not reach a Mac. Everything below is pushed to `main` of
 `stevenbhester/stevenhester-com` (last commit: "Lightbox build 6"). Start a new session on the Mac in this repo.
 

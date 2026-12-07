@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Every picture in both games on one page, for checking the art after editing the picture files.
+     Serve the site folder (python3 -m http.server) and open /lightbox/tools/sheet.html.
+     Add ?draft to show Stained Glass pictures straight from glass-pictures.js, before they have been cut. -->
+<meta charset="utf-8"><title>Lightbox pictures</title>
+<style>
+  body { margin: 16px; background: #f3ead9; color: #3b3346; font: 600 12px/1.2 system-ui, sans-serif; }
+  h2 { font-size: 16px; margin: 18px 0 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  figure { margin: 0; width: 150px; text-align: center; }
+  canvas { width: 150px; height: 150px; border-radius: 10px; display: block; margin-bottom: 3px; }
+</style>
+<body>
+<script type="module">
+import * as glass from '../glass.js';
+import * as overlap from '../overlap.js';
+// ?draft=pictures-a.js shows the drafts in that file (in this folder) instead, mosaics included.
+const src = new URLSearchParams(location.search).get('draft'), FILE = await import(src ? './' + src : '../glass-pictures.js');
+const PICTURES = src ? [...FILE.PICTURES, ...(FILE.MOSAICS || [])] : FILE.PICTURES;
+const draft = location.search.includes('draft'), only = src ? 'glass' : new URLSearchParams(location.search).get('only');
+const add = (row, name, draw) => { const f = document.createElement('figure'), cv = document.createElement('canvas'); cv.width = cv.height = 450; draw(cv.getContext('2d')); f.append(cv, name); row.append(f); };
+const section = t => { const h = document.createElement('h2'); h.textContent = t; const row = document.createElement('div'); row.className = 'row'; document.body.append(h, row); return row; };
+if (only !== 'overlap') {
+  const list = draft ? PICTURES.map(P => ({ n: P.pic.length, name: P.label, id: P.id, p: { N: P.pic.length, pane: [...P.pic.join('')].map((_, i) => i), sol: [...P.pic.join('')].map(c => c !== '.'), col: [...P.pic.join('')].map(c => glass.PAL[c] || '#f0f') } }))
+    : glass.levels.map((l, i) => ({ n: l.n, name: l.name, id: l.id, p: glass.makeLevel(i) }));
+  let row, n = 0;
+  list.forEach((l, i) => { if (l.n !== n) { n = l.n; row = section(`Stained Glass ${n} × ${n}`); } add(row, `${i + 1}. ${l.name}`, ctx => glass.thumb(ctx, l.p, 450, true)); if (!draft && new URLSearchParams(location.search).has('cuts')) add(row, `${l.p.sol.length} panes`, ctx => glass.thumb(ctx, l.p, 450, false)); });
+}
+if (only !== 'glass') { const row = section('Overlap'); overlap.levels.forEach((l, i) => add(row, `${i + 1}. ${l.name}`, ctx => overlap.thumb(ctx, overlap.art(i), 450, true))); }
+</script>

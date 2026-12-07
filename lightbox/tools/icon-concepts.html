@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- Ideas for a new app icon, drawn as SVG so the chosen one can be exported at any size.
+     Serve the site folder and open /lightbox/tools/icon-concepts.html. Nothing here is used by the game yet. -->
+<meta charset="utf-8"><title>Lightbox icon ideas</title>
+<style>
+  body { margin: 24px; background: #f3ead9; color: #3b3346; font: 600 14px/1.35 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  .ideas { display: flex; flex-wrap: wrap; gap: 22px; }
+  figure { margin: 0; width: 220px; }
+  .big svg { width: 220px; height: 220px; border-radius: 22.5%; display: block; box-shadow: 0 8px 20px rgba(40, 20, 60, .25); }
+  .small { display: flex; gap: 10px; align-items: flex-end; margin: 10px 0 6px; }
+  .small svg { border-radius: 22.5%; display: block; }
+  b { display: block; font-size: 16px; }
+  span { font-weight: 500; opacity: .8; }
+</style>
+<body>
+<h1>Lightbox icon ideas</h1>
+<div class="ideas" id="ideas"></div>
+<script>
+const INK = '#221b3a';
+const C = { red: '#ff5d5d', orange: '#ff8a3d', yellow: '#ffc53d', green: '#35c27a', teal: '#5fd4d0', blue: '#4d8dff', purple: '#a26bf5', pink: '#ffb3c1', cream: '#fff7ea' };
+const pt = (cx, cy, r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)].map(v => v.toFixed(2)).join(' ');
+// A ring segment of glass between two radii and two angles (degrees, clockwise from the top).
+const wedge = (cx, cy, r1, r2, a1, a2, fill, extra = '') => {
+  const A = (a1 - 90) * Math.PI / 180, B = (a2 - 90) * Math.PI / 180, big = a2 - a1 > 180 ? 1 : 0;
+  return `<path d="M${pt(cx, cy, r1, A)} L${pt(cx, cy, r2, A)} A${r2} ${r2} 0 ${big} 1 ${pt(cx, cy, r2, B)} L${pt(cx, cy, r1, B)} A${r1} ${r1} 0 ${big} 0 ${pt(cx, cy, r1, A)}Z" fill="${fill}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" ${extra}/>`;
+};
+const rays = (cx, cy, n, r, col, op) => Array.from({ length: n }, (_, k) => { const a = k * 360 / n, w = 180 / n * .55; return wedge(cx, cy, 0, r, a - w, a + w, col, `stroke="none" opacity="${op}"`).replace(/stroke="#221b3a" stroke-width="2.2" stroke-linejoin="round" /, ''); }).join('');
+const svg = (defs, body) => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs>${defs}<linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>${body}</svg>`;
+
+const IDEAS = [
+  { name: 'A. The rose window', note: 'A glowing rose window in the dark. The grandest thing you make in the game, and it reads at any size.',
+    draw() {
+      const cols = [C.red, C.orange, C.yellow, C.green, C.teal, C.blue, C.purple, C.pink];
+      let g = '';
+      for (let k = 0; k < 8; k++) g += wedge(50, 50, 13, 25, k * 45, k * 45 + 45, cols[k]);
+      for (let k = 0; k < 16; k++) g += wedge(50, 50, 25, 36, k * 22.5, k * 22.5 + 22.5, cols[(k * 3 + 2) % 8]);
+      return svg(`<radialGradient id="a-bg"><stop offset="0" stop-color="#4a3a9a"/><stop offset="1" stop-color="#151030"/></radialGradient><radialGradient id="a-glow"><stop offset=".55" stop-color="#ffd76a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>`,
+        `<rect width="100" height="100" fill="url(#a-bg)"/><circle cx="50" cy="50" r="50" fill="url(#a-glow)"/>${rays(50, 50, 12, 70, '#ffe9a8', .08)}
+         <circle cx="50" cy="50" r="38.5" fill="${INK}"/>${g}<circle cx="50" cy="50" r="13" fill="${C.yellow}" stroke="${INK}" stroke-width="2.2"/><circle cx="50" cy="50" r="5.5" fill="${C.cream}" stroke="${INK}" stroke-width="2"/>
+         <circle cx="50" cy="50" r="36" fill="url(#shine)" opacity=".7"/>`);
+    } },
+  { name: 'B. One pane to go', note: 'An arched window, nearly finished, with one dark pane left. It is the game in one picture, and it invites the tap.',
+    draw() {
+      const P = [[22, 40, 18, 18, C.red], [40, 40, 20, 18, C.yellow], [60, 40, 18, 18, C.blue], [22, 58, 28, 16, C.green], [50, 58, 28, 16, null], [22, 74, 18, 16, C.purple], [40, 74, 20, 16, C.orange], [60, 74, 18, 16, C.teal]];
+      const panes = P.map(([x, y, w, h, c]) => c ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="${INK}" stroke-width="2.4"/><path d="M${x + 1.2} ${y + 1.2}h${w * .5}l-${w * .5} ${h * .6}z" fill="#fff" opacity=".35"/>`
+        : `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#3a3158" stroke="${INK}" stroke-width="2.4"/><path d="M${x + 6} ${y + 3}l5 4-3 3 6 3" fill="none" stroke="#8d82b5" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+      return svg(`<linearGradient id="b-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd3a8"/><stop offset="1" stop-color="#ff9fb5"/></linearGradient><clipPath id="b-arch"><path d="M22 90V40a28 28 0 0 1 56 0v50z"/></clipPath>`,
+        `<rect width="100" height="100" fill="url(#b-bg)"/>${rays(50, 40, 10, 90, '#fff', .16)}
+         <path d="M17 93V40a33 33 0 0 1 66 0v53z" fill="${INK}"/>
+         <g clip-path="url(#b-arch)"><rect x="20" y="8" width="60" height="34" fill="${C.pink}"/>${wedge(50, 40, 0, 12, -90, 90, C.yellow)}${wedge(50, 40, 12, 30, -90, -30, C.orange)}${wedge(50, 40, 12, 30, -30, 30, C.red)}${wedge(50, 40, 12, 30, 30, 90, C.purple)}${panes}</g>
+         <path d="M22 90V40a28 28 0 0 1 56 0v50z" fill="none" stroke="${INK}" stroke-width="3"/>
+         <path d="M88 14l1.6 4.4L94 20l-4.4 1.6L88 26l-1.6-4.4L82 20l4.400-1.600z" fill="#fff"/>`);
+    } },
+  { name: 'C. The lit house', note: 'A little house at dusk with its new window glowing. Matches the town and the house calls.',
+    draw() {
+      const cols = [C.red, C.yellow, C.green, C.blue, C.purple, C.orange];
+      let g = ''; for (let k = 0; k < 6; k++) g += wedge(50, 60, 5, 14, k * 60, k * 60 + 60, cols[k]);
+      return svg(`<linearGradient id="c-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2f7d"/><stop offset=".65" stop-color="#c2568f"/><stop offset="1" stop-color="#ff9f6a"/></linearGradient><radialGradient id="c-glow"><stop offset=".3" stop-color="#ffe08a" stop-opacity=".9"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient>`,
+        `<rect width="100" height="100" fill="url(#c-bg)"/>
+         <circle cx="20" cy="18" r="1.4" fill="#fff"/><circle cx="82" cy="12" r="1.8" fill="#fff"/><circle cx="68" cy="26" r="1" fill="#fff"/><circle cx="34" cy="9" r="1" fill="#fff"/>
+         <path d="M0 86q25-8 50-4t50-2v20H0z" fill="#2a2152"/>
+         <circle cx="50" cy="60" r="34" fill="url(#c-glow)"/>
+         <path d="M22 88V50L50 24l28 26v38z" fill="#fff1dc" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+         <path d="M14 53L50 19l36 34-5 5-31-29-31 29z" fill="${C.red}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+         <rect x="62" y="22" width="8" height="14" fill="#fff1dc" stroke="${INK}" stroke-width="2.4"/>
+         <circle cx="50" cy="60" r="16.5" fill="${INK}"/>${g}<circle cx="50" cy="60" r="5" fill="${C.cream}" stroke="${INK}" stroke-width="2"/>
+         <path d="M34 88l8-12h16l8 12z" fill="#ffe08a" opacity=".5"/>`);
+    } },
+  { name: 'D. The glass heart', note: 'A chunky heart in panes, in the look of the puzzles themselves. Friendly, bold, a bit of a mascot.',
+    draw() {
+      const rows = ['.rr.rr.', 'rpwrrrr', 'rprrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'], col = { r: C.red, p: C.pink, w: '#fff' };
+      const shade = ['#ff7a6a', C.red, '#f24a5e', '#e63f6b'];
+      let g = '';
+      rows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') g += `<rect x="${18 + c * 9.2}" y="${20 + r * 9.2}" width="9.2" height="9.2" fill="${ch === 'r' ? shade[(r + c) % 4] : col[ch]}" stroke="${INK}" stroke-width="1.7"/>`; }));
+      return svg(`<radialGradient id="d-bg" cx=".5" cy=".45"><stop offset="0" stop-color="#fff3c9"/><stop offset="1" stop-color="#ffc53d"/></radialGradient>`,
+        `<rect width="100" height="100" fill="url(#d-bg)"/>${rays(50.200, 50, 14, 80, '#fff', .28)}
+         <g transform="translate(0 2)">${g}</g>
+         <path d="M84 70l1.800 5 5 1.800-5 1.800-1.800 5-1.800-5-5-1.800 5-1.800z" fill="#fff" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`);
+    } },
+  { name: 'E. Day and night', note: 'One round window, half sun and half moon: the light and dark you sort in every puzzle.',
+    draw() {
+      let sun = ''; const warm = [C.yellow, C.orange, '#ffd76a', C.red];
+      for (let k = 0; k < 6; k++) sun += wedge(50, 50, 14, 36, 180 + k * 30, 210 + k * 30, warm[k % 4]);
+      let night = ''; const cool = ['#2f3f9e', '#3b2f7d', '#4d5fd0', '#2a2468'];
+      for (let k = 0; k < 6; k++) night += wedge(50, 50, 14, 36, k * 30, k * 30 + 30, cool[k % 4]);
+      return svg(`<linearGradient id="e-bg" x1="0" y1="0" x2="1" y2="0"><stop offset=".5" stop-color="#ffe7b0"/><stop offset=".5" stop-color="#1c1640"/></linearGradient>`,
+        `<rect width="100" height="100" fill="url(#e-bg)"/>
+         <circle cx="50" cy="50" r="39" fill="${INK}"/>${sun}${night}
+         <path d="M50 36a14 14 0 0 0 0 28z" fill="${C.yellow}" stroke="${INK}" stroke-width="2.2"/><path d="M50 36a14 14 0 0 1 0 28z" fill="#151030" stroke="${INK}" stroke-width="2.2"/>
+         <path d="M58 43a8 8 0 1 0 0 14 6.500 6.500 0 0 1 0-14z" fill="${C.cream}"/>
+         <circle cx="70" cy="32" r="1.5" fill="#fff"/><circle cx="76" cy="58" r="1.2" fill="#fff"/><circle cx="66" cy="72" r="1.4" fill="#fff"/>
+         <circle cx="50" cy="50" r="36" fill="url(#shine)" opacity=".5"/>`);
+    } },
+];
+const box = document.getElementById('ideas');
+for (const I of IDEAS) {
+  const s = I.draw(), f = document.createElement('figure');
+  const at = px => s.replace('<svg ', `<svg width="${px}" height="${px}" `);
+  f.innerHTML = `<div class="big">${s}</div><div class="small">${at(60)}${at(40)}${at(29)}</div><b>${I.name}</b><span>${I.note}</span>`;
+  box.append(f);
+}
+</script>
