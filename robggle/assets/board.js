@@ -1,7 +1,7 @@
 // The letter grid. Interactive boards let you trace a word by dragging across tiles.
 // Chaos events can change a tile's letter (Z's), pull tiles out (bananas) or block them (Set cards).
-import { sfx } from './sfx.js?v=ba0ade7-1796604928';
-import { haptic } from './net.js?v=ba0ade7-1796604928';
+import { sfx } from './sfx.js?v=bda1289-1796606852';
+import { haptic } from './net.js?v=bda1289-1796606852';
 
 export const tileText = t => (t === 'qu' ? 'Qu' : t.toUpperCase());
 const tileHTML = t => (t === 'qu' ? '<span class="qu">Qu</span>' : t.toUpperCase());

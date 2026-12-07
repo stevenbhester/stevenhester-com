@@ -2,10 +2,10 @@
 // words nobody else found get stamped x2. Every device plays it at its own speed: it follows the host's
 // choice until someone picks a speed (or Skip) of their own. Then bonuses, heat maps, loot-box badges, and
 // good/bad sport talk, which is held back until this screen's own show is over.
-import { makeBoard } from './board.js?v=ba0ade7-1796604928';
-import { sfx } from './sfx.js?v=ba0ade7-1796604928';
-import { haptic } from './net.js?v=ba0ade7-1796604928';
-import { ICONS, UI } from './icons.js?v=ba0ade7-1796604928';
+import { makeBoard } from './board.js?v=bda1289-1796606852';
+import { sfx } from './sfx.js?v=bda1289-1796606852';
+import { haptic } from './net.js?v=bda1289-1796606852';
+import { ICONS, UI } from './icons.js?v=bda1289-1796606852';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initial = n => esc((n || '?').trim().charAt(0).toUpperCase() || '?');
@@ -388,7 +388,7 @@ export function runReveal(R, opt) {
       if (done) return;
       const p = byId[x.id];
       mini.unlight();
-      stage.innerHTML = `<div class="bonus-card medal-card pop-in"><div class="medal-big">${ICONS.medal}</div><div class="bonus-title">Marathon Medal</div><div class="medal-who">${chipHTML(p, 'big')}<b>${esc(p.name)}${x.id === me ? ' (you!)' : ''}</b></div><div class="muted">Longest word of Auntie JJ &amp; Uncle T-Bone's Marathon: ${x.len} letters</div></div>`;
+      stage.innerHTML = `<div class="bonus-card medal-card pop-in"><div class="medal-big">${ICONS.medal}</div><div class="bonus-title">Marathon Medal</div><div class="medal-who">${chipHTML(p, 'big')}<b>${esc(p.name)}${x.id === me ? ' (you!)' : ''}</b></div><div class="muted">Longest word: ${x.len} letters</div></div>`;
       sfx.bell(true);
       burst(stage, 22);
       if (x.id === me) haptic('success');
@@ -684,7 +684,7 @@ export function runReveal(R, opt) {
     const won = mineP.round === ranked[0].round && mineP.round > 0;
     const others = players.length > 1;
     return `<div class="row attitude"><button class="btn small mint grow" data-att="good">${won ? 'Gracious winner' : 'Good sport'}</button><button class="btn small grow" data-att="bad">${won ? 'Sore winner' : 'Sore loser'}</button></div>
-      <div class="hint-line att-hint">Tap to say it. <b>Hold</b> to go way over the top${others ? ', then slide to someone to aim it right at them' : ''}.</div>`;
+      <div class="hint-line att-hint">Tap to say it. <b>Hold</b> to shout it.</div>`;
   }
   const HOLD_MS = 320;
   function wireAttitude() {
@@ -750,7 +750,7 @@ export function runReveal(R, opt) {
     el.className = `aim-wheel ${kind}${n > 7 ? ' crowded' : ''}`;
     el.style.cssText = `--x:${cx.toFixed(0)}px;--y:${cy.toFixed(0)}px;--r:${R.toFixed(0)}px`;
     const everyone = n ? 'Everyone' : kind === 'bad' ? 'Extra salty' : 'Extra sweet';
-    el.innerHTML = `<div class="aw-cap"><small>${kind === 'bad' ? 'Way too salty, at' : 'Way too sweet, at'}</small><b>${everyone}</b></div>
+    el.innerHTML = `<div class="aw-cap"><small>${kind === 'bad' ? 'Shout at' : 'Gush at'}</small><b>${everyone}</b></div>
       ${n ? '<div class="aw-ring"></div>' : ''}<div class="aw-hub on">${UI.target}</div>
       ${others.map((p, i) => {
         const a = -Math.PI / 2 + (i / n) * Math.PI * 2;

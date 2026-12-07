@@ -1205,7 +1205,6 @@ canvas.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
 /* =================== settings (the gear), sliders =================== */
 .icon-btn > svg { width: 22px; height: 22px; }
 .wrap.roomy { position: relative; }
-.gear-corner { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 2; }
 .lobby-top .row { gap: 8px; }
 .hud .gear-btn.tiny .ic, .gear-btn.tiny .ic { width: 16px; height: 16px; }
 .screen .gear-btn.tiny { width: 4.4vmin; height: 4.4vmin; opacity: 0.55; }

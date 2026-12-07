@@ -1,8 +1,8 @@
 // Family Chaos Mode, client side. The server planned every event; this draws them in sync
 // (phones and the TV use the same server clock) and enforces the parts phones can check instantly.
-import { sfx } from './sfx.js?v=ba0ade7-1796604928';
-import { haptic } from './net.js?v=ba0ade7-1796604928';
-import { UI } from './icons.js?v=ba0ade7-1796604928';
+import { sfx } from './sfx.js?v=bda1289-1796606852';
+import { haptic } from './net.js?v=bda1289-1796606852';
+import { UI } from './icons.js?v=bda1289-1796606852';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tutKey = t => (t === 'leak' || t === 'sleepover' ? t + '2' : t); // bump when a tutorial changes
@@ -16,19 +16,19 @@ export const INFO = {
     blurb: 'Race car donuts over the board',
     title: 'Sam Visit!', color: '#ff8a3d',
     short: "Sam brought the race car. Keep finding words through the smoke!",
-    tut: "Sam is doing donuts on your board. The smoke and tire marks are only in the way of your eyes: you can still trace words underneath. It's over in a few seconds.",
+    tut: "Sam is doing donuts on your board. The smoke only blocks your view: you can still trace words under it.",
   },
   sleepover: {
     blurb: 'Tiles doze off into Z\'s',
     title: 'James & Tara Sleepover', color: '#5ab0ff',
     short: 'Three tiles are dozing off. Sleeping tiles count as Z!',
-    tut: "Three tiles get sleepy, nod off and turn into Z's for a while, then wake back up. While a tile shows Z it really is a Z, so ZIP, ZOO and DOZE are suddenly on the table.",
+    tut: "Three tiles nod off and turn into Z's. A sleeping tile really is a Z: ZIP, ZOO, DOZE!",
   },
   robbert: {
     blurb: '3-letter words only',
     title: 'Robbert Mode!', color: '#ff5c8a',
     short: 'Only 3-letter words count right now!',
-    tut: "Robbert rules: for the next few seconds, only words with exactly 3 letters count. Anything longer bounces. Short and sweet!",
+    tut: "For a few seconds, only 3-letter words count. Anything longer bounces!",
   },
   set: {
     blurb: 'Clear card sets to see letters',
@@ -40,53 +40,52 @@ export const INFO = {
     blurb: 'Found words get announced',
     title: "Steven & Erin's Alliance Mode", color: '#b48cff',
     short: "Psst! Words people find get announced up top. You still have to find them yourself!",
-    tut: "Steven and Erin can't keep a secret. For a little while, each word anyone finds has a 1 in 2 chance of being announced at the top of everyone's screen, like \"Mia found TOAST!\" It's a tip, not a gift: trace it yourself to get the points. And if your word gets out, someone may steal your \"only you\" bonus.",
+    tut: "For a little while, words people find may get announced up top. It's a tip, not a gift: trace it yourself to score.",
   },
   banana: {
     blurb: 'Used letters fill your banana',
     title: "Nana's BaNanagrams", color: '#ffd23f',
     short: 'Letters you use leave the board and fill your banana!',
-    tut: 'Every letter you use in a word pops off your board and into your banana. When time is up, the fullest banana wins the Banana Split badge: +10% on your score this round. The tiles come back afterward.',
+    tut: "Letters you use pop off the board and into your banana. Fullest banana wins +10% this round. The tiles come back after.",
   },
   monster: {
     blurb: 'A monster scares the tiles',
     title: 'P-pa Monster!', color: '#7bd88f',
     short: 'One tile turned into a monster. The others are terrified!',
-    tut: "P-pa Monster has taken over a tile, and the other tiles are scooting away from it and shaking. It's all for show: every tile still works, the monster's letter included. It hops to a new tile every few seconds.",
+    tut: "P-pa Monster took over a tile and the others are terrified. It's all for show: every tile still works.",
   },
   swap: {
     blurb: 'Tiles trade places',
     title: 'Violet & Orin Run Around Time', color: '#c9a0ff',
     short: 'Tiles are swapping places. New words everywhere!',
-    tut: "Violet and Orin can't sit still. A few tiles swap places with a neighbour, stay there for a bit, then even more swap. The letters really move, so words that weren't possible a second ago are now. Everything runs back home when time is up.",
+    tut: "Tiles swap places with their neighbours, so new words appear. Everything runs home when time is up.",
   },
   climb: {
     blurb: 'Used tiles grow taller',
     title: 'Charlie Climbing Count', color: '#ff8a3d',
     short: 'Every tile you use gets taller. Tallest tile wins a badge!',
     tvShort: "Everyone's tiles are growing taller with every word. Tallest tile wins a badge!",
-    tut: 'Charlie climbs everything. Each time you use a tile in a word it grows taller, and tall tiles get in the way of the ones behind them. Whoever builds the tallest tile before time is up gets a special badge.',
+    tut: "Every tile you use grows taller and hides the ones behind it. Tallest tile wins a badge.",
   },
   launch: {
     blurb: 'Your favorite letter blasts off',
     title: "Jess's Launchpad", color: '#5ab0ff',
     short: 'Your most-used letter just blasted into space!',
     tvShort: "Everyone's most-used letter just blasted into space!",
-    tut: "Jess is launching rockets. Whichever letter you've used the most this round blasts off into space, and you can't use it until it lands again. Everyone loses a different letter.",
+    tut: "Your most-used letter blasts into space. You can't use it until it lands. Everyone loses a different one.",
   },
   marathon: {
     blurb: 'Longest word wins a medal',
     title: 'Auntie JJ & Uncle T-Bone Marathon', color: '#4de8f0',
-    short: 'Longest word wins the medal, and long words score extra!',
-    tvShort: 'Longest word wins the medal. Long words score extra while it lasts!',
-    tut: "Auntie JJ and Uncle T-Bone go the distance. While their marathon is on, everyone can see who has traced the longest word so far, but not what the word is. Match their length and nothing changes: whoever got there first keeps the lead, so you have to go longer. Whoever leads when time is up gets the medal with the bell. And the extra points a long word earns are doubled for everyone: 5 letters is worth 3 instead of 2, 6 is worth 5, 7 is worth 9.",
+    short: 'Longest word wins the medal. Long words score extra!',
+    tut: "Everyone sees who's ahead, but never the word. Longest word wins!",
   },
   wordle: {
     blurb: 'Find the hidden 5-letter word',
     title: "G-ma's Wordle Chat", color: '#6aaa64',
     short: 'A 5-letter word is hidden on this board. Every word you trace is a clue!',
     tvShort: 'G-ma hid a 5-letter word on this board. First to trace it wins!',
-    tut: "G-ma hid a 5-letter word that's somewhere on this board. Every word you trace is a guess: a letter turns green if it's in the hidden word in that spot, yellow if it's in the word somewhere else, and gray if it isn't in it at all. Tiles on the board light up to match. The first person to trace the hidden word ends the chat for everyone.",
+    tut: "G-ma hid a 5-letter word on this board. Every word you trace is a guess: green is the right spot, yellow is the wrong spot, gray is out. First to trace it wins.",
   },
 };
 
@@ -331,8 +330,8 @@ export class Chaos {
     w.classList.toggle('mine', !!mine);
     w.style.setProperty('--pc', p ? p.color : INFO.marathon.color);
     w.querySelector('b').innerHTML = !M || !M.id ? 'Nobody leads yet' : mine ? `You lead with ${M.len} letters!` : `${esc(p ? p.name : 'Someone')} leads with ${M.len} letters`;
-    w.querySelector('small').textContent = !M || !M.id ? 'Longest word wins the medal. Long words score extra!'
-      : mine ? 'Hold on! A tie keeps you in front.' : `Trace ${M.len + 1} or more to take the medal`;
+    w.querySelector('small').textContent = !M || !M.id ? 'Longest word wins the medal'
+      : mine ? "A tie can't catch you" : `Beat it with ${M.len + 1}+ letters`;
   }
 
   // Server: somebody traced a longer word than the leader's.
@@ -358,7 +357,7 @@ export class Chaos {
     w.classList.add('result');
     w.classList.toggle('mine', m.id === this.me);
     w.querySelector('b').textContent = !m.id ? 'Nobody ran the marathon' : m.id === this.me ? 'The medal is yours!' : `${p ? p.name : 'Someone'} wins the medal!`;
-    w.querySelector('small').textContent = m.id ? `Longest word: ${m.len} letters. It goes on at the end of the round.` : 'No words, no medal.';
+    w.querySelector('small').textContent = m.id ? `Longest word: ${m.len} letters` : 'No words, no medal.';
     if (m.id) { sfx.bell(true); if (m.id === this.me && this.mode === 'phone') haptic('success'); }
     setTimeout(() => w.remove(), 5000);
   }
@@ -1058,12 +1057,12 @@ function setRules(onClose) {
   t.style.setProperty('--c', INFO.set.color);
   t.innerHTML = `<div class="chaos-tut-card pop-in">
     <div class="tut-head"><span class="chaos-icon small">${UI.set}</span><div><div class="chaos-kicker">Ready, Set, CJ!</div><h2>How sets work</h2></div></div>
-    <p>Tap <b>3 cards</b>. Check four things: <b>how many</b>, <b>shape</b>, <b>color</b> and <b>fill</b>. Each one has to be <b>all the same</b> or <b>all different</b> across the three cards.</p>
-    ${row([[1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 0, 0]], true, 'Same shape, color and fill. The counts are 1, 2 and 3: all different.')}
-    ${row([[2, 0, 0, 1], [2, 1, 1, 1], [2, 2, 2, 1]], true, 'Same count and fill. Three different shapes, three different colors.')}
-    ${row([[1, 0, 0, 0], [2, 1, 1, 1], [3, 2, 2, 2]], true, 'Nothing matches at all: every one of the four is all different.')}
-    ${row([[1, 0, 0, 0], [1, 1, 0, 0], [1, 2, 1, 0]], false, 'Two pink and one green. Color is neither all the same nor all different.')}
-    <p class="small muted">Quick check: if two cards share something the third doesn't have, it isn't a set. A set clears those cards and the ones touching their sides.</p>
+    <p>Tap <b>3 cards</b>. Count, shape, color and fill must each be <b>all the same</b> or <b>all different</b>.</p>
+    ${row([[1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 0, 0]], true, 'Only the count changes.')}
+    ${row([[2, 0, 0, 1], [2, 1, 1, 1], [2, 2, 2, 1]], true, 'Same count and fill. Shapes and colors all differ.')}
+    ${row([[1, 0, 0, 0], [2, 1, 1, 1], [3, 2, 2, 2]], true, 'Everything differs. Still a set!')}
+    ${row([[1, 0, 0, 0], [1, 1, 0, 0], [1, 2, 1, 0]], false, 'Two pink, one green. Color breaks it.')}
+    <p class="small muted">Two alike and one odd one out? Not a set.</p>
     <button class="btn wide">Got it</button></div>`;
   t.querySelector('button').onclick = () => { onClose && onClose(); t.remove(); };
   document.body.appendChild(t);

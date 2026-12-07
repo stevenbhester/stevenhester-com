@@ -1,11 +1,11 @@
 // Robggle client. One file drives three pages: /robggle/ (home), /robggle/game/ (screen), /robggle/join/ (controller).
-import { Conn, fnv, fetchLobbies, haptic, native, IN_APP, SERVER, BUILD, APP_BUILD, PID, fetchLatest, prefs, setPref, CAN_BUZZ } from './net.js?v=ba0ade7-1796604928';
-import { makeBoard, tileText } from './board.js?v=ba0ade7-1796604928';
-import { sfx, unlock, audioReady, resetAudio } from './sfx.js?v=ba0ade7-1796604928';
-import { runReveal, chipHTML, confetti } from './reveal.js?v=ba0ade7-1796604928';
-import { Chaos, INFO, bananaSVG, setBananaFill } from './chaos.js?v=ba0ade7-1796604928';
-import { icon } from './icons.js?v=ba0ade7-1796604928';
-import { startMusic, stopMusic, preloadMusic, startLobbyMusic, startResultsMusic, musicPlaying, setMusicVolume, resetMusic } from './music.js?v=ba0ade7-1796604928';
+import { Conn, fnv, fetchLobbies, haptic, native, IN_APP, SERVER, BUILD, APP_BUILD, PID, fetchLatest, prefs, setPref, CAN_BUZZ } from './net.js?v=bda1289-1796606852';
+import { makeBoard, tileText } from './board.js?v=bda1289-1796606852';
+import { sfx, unlock, audioReady, resetAudio } from './sfx.js?v=bda1289-1796606852';
+import { runReveal, chipHTML, confetti } from './reveal.js?v=bda1289-1796606852';
+import { Chaos, INFO, bananaSVG, setBananaFill } from './chaos.js?v=bda1289-1796606852';
+import { icon } from './icons.js?v=bda1289-1796606852';
+import { startMusic, stopMusic, preloadMusic, startLobbyMusic, startResultsMusic, musicPlaying, setMusicVolume, resetMusic } from './music.js?v=bda1289-1796606852';
 
 const MODE = document.body.dataset.mode; // home | screen | join
 const $root = document.getElementById('root');
@@ -284,10 +284,9 @@ function renderHome() {
   const last = store.get('rb:last');
   const recent = last && Date.now() - last.at < 3 * 3600e3 ? last : null;
   $root.innerHTML = `<div class="wrap stack roomy">
-    ${gearHTML('gear-corner')}
     <div class="center hero">${LOGO}</div>
     <section class="panel">
-      <div class="panel-head">${icon('pencil')}<h3>Your name</h3></div>
+      <div class="panel-head">${icon('pencil')}<h3>Your name</h3>${gearHTML()}</div>
       <input id="name" class="field" maxlength="14" placeholder="What should we call you?" value="${esc(name)}" autocomplete="nickname">
     </section>
     ${recent ? `<button class="btn mint wide with-ic" id="rejoin">${icon('refresh')}Rejoin game ${esc(recent.code)}</button>` : ''}
@@ -348,13 +347,6 @@ const CHAOS_LIST = ['sam', 'sleepover', 'robbert', 'set', 'leak', 'banana', 'mon
 const COOP_SKIP = ['leak', 'climb', 'launch', 'marathon'];
 // How much Family Chaos a game gets, from one event to nearly wall to wall. 4 is how it always was.
 const CHAOS_LEVELS = { 1: 'Just one', 2: 'A little', 3: 'Some', 4: 'Lots', 5: 'Tons of chaos' };
-const CHAOS_LEVEL_NOTES = {
-  1: 'One event in the whole game.',
-  2: 'An event now and then, with long quiet stretches.',
-  3: 'A few events, with room to breathe between them.',
-  4: 'Something is going on a lot of the time.',
-  5: 'Nearly wall to wall: most of the game has an event running.',
-};
 const chaosLevel = s => (CHAOS_LEVELS[s.chaosLevel] ? +s.chaosLevel : 4);
 const BOT_LEVELS = [
   { key: 'tara', name: 'Tara', label: 'Very easy', pips: 1, color: '#3ee0b0' },
@@ -539,8 +531,7 @@ function settingsHTML() {
   const lvl = chaosLevel(s);
   const chaosAmount = s.chaos ? `<div class="setting-block chaos-amount"><div class="setting-label">${icon('bolt')}How much chaos<b class="range-val" data-chaos-name>${CHAOS_LEVELS[lvl]}</b></div>
     <input class="range" type="range" min="1" max="5" step="1" value="${lvl}" data-chaos-level aria-label="How much chaos">
-    <div class="range-ends"><span>Just one</span><span>Tons of chaos</span></div>
-    <div class="hint-line" data-chaos-note>${CHAOS_LEVEL_NOTES[lvl]}</div></div>` : '';
+    <div class="range-ends"><span>Just one</span><span>Tons of chaos</span></div></div>` : '';
   const chaosGrid = s.chaos ? `<div class="chaos-grid">${CHAOS_LIST.filter(t => !coop || !COOP_SKIP.includes(t)).map(t => {
     const on = types.includes(t);
     return `<button class="chaos-pick ${on ? 'on' : ''}" data-chaos="${t}" style="--c:${INFO[t].color}" aria-pressed="${on}">
@@ -575,10 +566,9 @@ function wireSettings(scope) {
   });
   const lv = scope.querySelector('[data-chaos-level]');
   if (lv) {
-    // Sliding only changes the words under it; the game's setting changes when the thumb lets go.
+    // Sliding only changes the name beside it; the game's setting changes when the thumb lets go.
     lv.oninput = () => {
       scope.querySelector('[data-chaos-name]').textContent = CHAOS_LEVELS[lv.value];
-      scope.querySelector('[data-chaos-note]').textContent = CHAOS_LEVEL_NOTES[lv.value];
       haptic('tick');
     };
     lv.onchange = () => send({ chaosLevel: +lv.value });
@@ -942,15 +932,14 @@ function drawSettings(first) {
     <div class="setting-block">
       <div class="setting-label">${icon('music')}Music ${where}<b class="range-val" data-vol-val>${vol ? `${vol}%` : 'Off'}</b></div>
       <input class="range" type="range" min="0" max="100" step="5" value="${vol}" data-vol aria-label="Music volume">
-      ${tvOn ? '<div class="hint-line">This changes the TV for everyone.</div>' : tv ? `<div class="hint-line">The TV's sound is off (it needs one click on its page), so your phone is playing the music for now.</div>` : ''}
-      <button class="btn small ghost wide with-ic" data-fix ${justFixed ? 'disabled' : ''}>${justFixed ? `${icon('check', 'sm')}Restarted${tv ? ' here and on the TV' : ''}` : `${icon('refresh', 'sm')}Music not playing? Restart it`}</button>
+      ${tvOn ? '<div class="hint-line">Changes the TV for everyone.</div>' : tv ? `<div class="hint-line">The TV is silent until someone clicks its page. Playing here for now.</div>` : ''}
+      <button class="btn small ghost wide with-ic" data-fix ${justFixed ? 'disabled' : ''}>${justFixed ? `${icon('check', 'sm')}Restarted${tv ? ' here and on the TV' : ''}` : `${icon('refresh', 'sm')}No music? Restart it`}</button>
     </div>
     ${!onTv && CAN_BUZZ ? `<div class="setting-block"><div class="setting-label">${icon('buzz')}Buzzes</div>${seg('haptics', BUZZ_OPTS, prefs.haptics)}</div>` : ''}
     <div class="setting-block">
       <div class="setting-label">${icon('film')}End-of-round show</div>${seg('show', SHOW_OPTS, prefs.show)}
-      <div class="hint-line">${prefs.show === 'host' ? 'Plays at whatever speed the host picks. You can still change it while it plays.' : prefs.show === 'skip' ? 'Jumps straight to the final scores every round.' : `Always starts at ${SHOW_OPTS.find(o => o[0] === String(prefs.show))?.[1] || '1×'} here, whatever the host picks.`}</div>
+      <div class="hint-line">${prefs.show === 'host' ? "Follows the host's speed." : prefs.show === 'skip' ? 'Straight to the final scores.' : `Always ${SHOW_OPTS.find(o => o[0] === String(prefs.show))?.[1] || '1×'} on this ${onTv ? 'screen' : 'device'}.`}</div>
     </div>
-    <div class="hint-line small center">${shared && !onTv ? 'Buzzes and the show speed are just for this device.' : `These are just for this ${onTv ? 'screen' : 'device'}.`}</div>
   </div>`;
   setSheet.querySelector('[data-close]').onclick = closeSettings;
   const range = setSheet.querySelector('[data-vol]');
@@ -1315,9 +1304,10 @@ function challengeAck(m) {
   }
   if (!S.play || !S.play.fb) return;
   S.play.fb.textContent = m.shared
-    ? `${member(m.shared)?.name || 'Someone'} challenged ${m.w.toUpperCase()}: you entered it too, so you're in on the vote`
+    ? `${member(m.shared)?.name || 'Someone'} challenged ${m.w.toUpperCase()}. You're in on it!`
     : `Challenge filed: ${m.w.toUpperCase()} goes to a vote after the round`;
 }
+const listNames = a => (a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 const challengeTag = x => (x.challenged === 'shared' ? `<em>challenged by ${esc(member(x.by)?.name || 'someone')}</em>` : '<em>challenged</em>');
 
 // Tapping an ally's word shows where it is. Ally words arrive all the time and each one redraws the list, so
@@ -1599,7 +1589,7 @@ function screenMarathon(m, over) {
   const t = document.createElement('div');
   t.className = 'tv-callout mara pop-in';
   t.style.setProperty('--c', p ? p.color : '#4de8f0');
-  t.innerHTML = !m.id ? '<span>Nobody ran the Marathon. No medal this time.</span>'
+  t.innerHTML = !m.id ? '<span>Nobody ran the Marathon.</span>'
     : over ? `${p ? chipHTML(p) : ''}<span><b>${esc(p ? p.name : 'Someone')}</b> wins the Marathon Medal with <em>${m.len} letters</em>!</span>`
     : `${p ? chipHTML(p) : ''}<span><b>${esc(p ? p.name : 'Someone')}</b> takes the Marathon lead: <em>${m.len} letters</em></span>`;
   S.play.boardHost.appendChild(t);
@@ -1643,11 +1633,11 @@ function showVote(v) {
     <div class="vote-who">${names.map(p => chipHTML(p)).join('')}<span>${esc(names.map(p => p.name).join(' & '))} say${names.length === 1 ? 's' : ''}</span></div>
     <div class="vote-word" style="--n:${voteCols(v.w.length)}">${v.w.toUpperCase().split('').map(c => `<span>${c}</span>`).join('')}</div>
     <div class="muted">is a real word. Should it count?</div>
-    ${also.length ? `<div class="vote-also">${also.map(p => chipHTML(p, 'tiny')).join('')}<span>${esc(also.map(p => (p.id === me ? 'You' : p.name)).join(', '))} entered it too. If it counts, it counts for all of them.</span></div>` : ''}
+    ${also.length ? `<div class="vote-also">${also.map(p => chipHTML(p, 'tiny')).join('')}<span>Counts for ${esc(listNames(also.map(p => (p.id === me ? 'you' : p.name))))} too</span></div>` : ''}
     <div class="vote-board"></div>
     <div class="vote-bar"><i></i></div>
     <div class="vote-tally"><span class="yes">Yes <b>${v.yes}</b></span><span class="no">No <b>${v.no}</b></span></div>
-    ${canVote ? `<div class="row vote-btns"><button class="btn mint grow" data-v="1">It counts</button><button class="btn grow" style="background:var(--bad);box-shadow:0 5px 0 #a3203a" data-v="0">Nope</button></div>` : `<div class="muted center">${mine ? 'Your challenge. Waiting for the family…' : inOnIt ? 'You entered it too, so you sit this vote out. Waiting for the family…' : 'Waiting for votes…'}</div>`}
+    ${canVote ? `<div class="row vote-btns"><button class="btn mint grow" data-v="1">It counts</button><button class="btn grow" style="background:var(--bad);box-shadow:0 5px 0 #a3203a" data-v="0">Nope</button></div>` : `<div class="muted center">${mine ? 'Your challenge. Waiting for the family…' : inOnIt ? "Your word too, so you can't vote. Waiting for the family…" : 'Waiting for votes…'}</div>`}
   </div>`;
   document.body.appendChild(voteEl);
   const b = makeBoard(v.tiles, v.size);
@@ -1748,7 +1738,7 @@ window.addEventListener('robggle:open', e => {
   if (!want) return;
   try { sessionStorage.setItem('rb:intro', '1'); } catch {}
   const freezeAt = location.hostname === 'localhost' && params.has('introAt') ? +params.get('introAt') : undefined;
-  import('./intro.js?v=ba0ade7-1796604928').then(m => m.playIntro({ freezeAt })).catch(() => {});
+  import('./intro.js?v=bda1289-1796606852').then(m => m.playIntro({ freezeAt })).catch(() => {});
 })();
 
 if (MODE === 'home') renderLanding();
