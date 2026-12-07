@@ -1,0 +1,108 @@
+<!doctype html>
+<!-- Three Stained Glass windows to try, shown in a frame on stevenhester.com's home page: a guided one, an easy one
+     and a moderate one. Just the puzzle: no town, no saving, no sound. It uses the game's own board (glass.js). -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Lightbox: try a window</title>
+<style>
+  @font-face { font-family: "Fredoka"; src: url("fonts/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+  @font-face { font-family: "Nunito"; src: url("fonts/nunito.woff2") format("woff2"); font-weight: 200 1000; font-display: swap; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body { font-family: "Nunito", system-ui, sans-serif; color: #3b3346; display: grid; place-items: start center; padding: 4px 6px 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  .card { width: min(100%, 400px); background: #fffaf0; border-radius: 22px; padding: 14px 14px 16px; box-shadow: 0 6px 0 #e2d7c2, 0 18px 34px -18px rgba(59, 51, 70, .5); }
+  .top { display: flex; align-items: center; gap: 10px; padding: 0 4px 8px; }
+  .steps { display: flex; gap: 6px; }
+  .steps i { width: 26px; height: 8px; border-radius: 4px; background: #e6dccb; transition: background .3s; }
+  .steps i.on { background: #ff7a59; } .steps i.done { background: #35c27a; }
+  .top b { font: 700 17px/1 "Fredoka", sans-serif; }
+  .top span { margin-left: auto; font: 600 14px/1 "Fredoka", sans-serif; color: #8b8296; }
+  canvas { display: block; width: 100%; aspect-ratio: 1; touch-action: none; cursor: pointer; border-radius: 12px; }
+  .say { min-height: 3.1em; margin: 8px 4px 10px; font-weight: 700; font-size: 15px; line-height: 1.3; color: #6c6477; display: grid; align-items: center; text-align: center; }
+  .say.win { font: 700 21px/1.2 "Fredoka", sans-serif; color: #3b3346; }
+  .row { display: flex; gap: 10px; }
+  button, a.btn { flex: 1; appearance: none; border: 0; cursor: pointer; text-decoration: none; text-align: center; padding: 12px 10px; border-radius: 14px; font: 600 17px/1 "Fredoka", sans-serif; color: #3b3346; background: #fff; box-shadow: 0 4px 0 #e2d7c2, inset 0 0 0 2px #efe6d4; }
+  button:active, a.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #e2d7c2, inset 0 0 0 2px #efe6d4; }
+  .go { background: #35c27a; color: #fff; box-shadow: 0 4px 0 #23955b; }
+  .go:active { box-shadow: 0 2px 0 #23955b; }
+  .hint { background: #ff7a59; color: #fff; box-shadow: 0 4px 0 #d95a3c; }
+  .hint:active { box-shadow: 0 2px 0 #d95a3c; }
+  button:focus-visible, a.btn:focus-visible { outline: 3px solid #4a7fd1; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+<body>
+<div class="card">
+  <div class="top"><div class="steps" aria-hidden="true"><i></i><i></i><i></i></div><b id="label"></b><span id="size"></span></div>
+  <canvas id="cv" aria-label="A stained-glass window puzzle. Tap panes to light them."></canvas>
+  <p class="say" id="say" aria-live="polite"></p>
+  <div class="row" id="playing"><button id="undo">Undo</button><button id="hint" class="hint">Hint</button><button id="again">Restart</button></div>
+  <div class="row" id="won" hidden><button id="next" class="go">Next window ›</button></div>
+  <div class="row" id="end" hidden><button id="replay">Start over</button><a class="btn go" href="./" target="_top">Play the full game ›</a></div>
+</div>
+<script type="module">
+import * as glass from './glass.js';
+// The three windows: one that points at every move, a gentle one, and one that takes some thought.
+const STEPS = [
+  { id: 'gem', label: 'Tutorial', coach: true, intro: 'Each number counts the lit squares in its row or column. Tap where the finger points.' },
+  { id: 'ghost', label: 'Easy', intro: 'On your own now. Tap a pane to light it, tap again to mark it dark. A pane is lit or dark as a whole.' },
+  { id: 'flower', label: 'Moderate', intro: 'A bigger one. Start with the lines whose numbers leave no choice. You can slide across panes too.' },
+];
+const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d'), W = glass.W;
+const quiet = { on() {}, off() {}, win() {}, tick() {} };
+const dots = [...document.querySelectorAll('.steps i')];
+let step = 0, game = null, lit = false;
+const say = (t, win = false) => { $('say').textContent = t; $('say').classList.toggle('win', win); };
+function size() { const d = Math.min(window.devicePixelRatio || 1, 3), px = Math.round(cv.clientWidth * d) || W; if (cv.width !== px) { cv.width = cv.height = px; } ctx.setTransform(px / W, 0, 0, px / W, 0, 0); }
+function start(k) {
+  step = k; lit = false;
+  const S = STEPS[k], i = glass.levels.findIndex(l => l.id === S.id), p = glass.makeLevel(i);
+  game = new glass.Game(p, null, quiet); game.coach = !!S.coach; game.lockLine = true; game.colours = game.coach;
+  $('label').textContent = S.label; $('size').textContent = `${p.N} × ${p.N}`;
+  dots.forEach((d, j) => { d.className = j < k ? 'done' : j === k ? 'on' : ''; });
+  $('playing').hidden = false; $('won').hidden = $('end').hidden = true; $('hint').hidden = !!S.coach;
+  say(S.intro);
+}
+function after() {
+  if (game.won) {
+    const name = glass.levels.find(l => l.id === STEPS[step].id).name;
+    dots[step].className = 'done';
+    $('playing').hidden = true; $('won').hidden = step === STEPS.length - 1; $('end').hidden = step !== STEPS.length - 1;
+    say(step === STEPS.length - 1 ? `It's ${name}! The town has ${glass.levels.length} windows.` : `It's ${name}!`, true);
+    return;
+  }
+  lit = false; game.colours = game.coach;
+  say(game.focus >= 0 ? game.lineInfo() : game.coach ? STEPS[step].intro : '');
+}
+const at = e => { const b = cv.getBoundingClientRect(), k = W / b.width; return [(e.clientX - b.left) * k, (e.clientY - b.top) * k]; };
+let down = null, hold = 0;
+cv.addEventListener('pointerdown', e => {
+  if (!game.tap(...at(e))) { if (game.info != null) say(game.info); return; }
+  after();
+  down = { id: e.pointerId, x: e.clientX, y: e.clientY, slid: false };
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* fine without it */ }
+  clearTimeout(hold); const g = game;
+  hold = setTimeout(() => { if (down && !down.slid && game === g && game.hold()) after(); }, 380);
+});
+cv.addEventListener('pointermove', e => {
+  if (!down || e.pointerId !== down.id) return;
+  if (!down.slid && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10) return;
+  down.slid = true; if (game.drag(...at(e))) after();
+});
+const up = e => { if (!down || e.pointerId !== down.id) return; down = null; clearTimeout(hold); game.release(); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+$('undo').onclick = () => { if (game.undo()) after(); };
+$('again').onclick = () => start(step);
+$('hint').onclick = () => { const t = game.hint('explain'); if (t != null) { lit = true; game.colours = true; say(t || ''); } if (game.won) after(); };
+$('next').onclick = () => start(step + 1);
+$('replay').onclick = () => start(0);
+window.addEventListener('resize', size);
+// Tell the page this is framed in how tall the card is, so the frame fits it with no gap.
+if (window.parent !== window && window.ResizeObserver) new ResizeObserver(() => window.parent.postMessage({ lightboxDemo: Math.ceil(document.querySelector('.card').getBoundingClientRect().height) + 34 }, location.origin)).observe(document.querySelector('.card'));
+start(0);
+let last = 0;
+requestAnimationFrame(function loop(t) { const dt = Math.min(0.033, (t - last) / 1000 || 0); last = t; size(); game.frame(ctx, dt); requestAnimationFrame(loop); });
+</script>
+</body>
+</html>

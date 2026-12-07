@@ -428,15 +428,8 @@
   @media (hover: hover) { .btn.lbb:hover { box-shadow: 0 3px 0 var(--lb-coral-deep); } }
   .feature.lb .link { color: var(--lb-ink); text-decoration-color: var(--lb-coral); }
   .lb-fig { margin: 0; }
-  .lb-fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .lb-demo { display: block; width: 100%; max-width: 420px; height: 590px; margin: 0 auto; border: 0; background: transparent; color-scheme: light; }
   .lb-fig figcaption { margin-top: 10px; text-align: center; font: 700 15px/1.3 "Nunito", "Archivo", sans-serif; color: var(--lb-soft); }
-  .lb-shape { mix-blend-mode: multiply; }
-  @media (prefers-reduced-motion: no-preference) {
-    .feature.lb:not([hidden]) .lb-lit { animation: lb-light 0.5s ease both; animation-delay: calc(0.25s + var(--d) * 0.07s); }
-    .feature.lb:not([hidden]) .lb-shape { animation: lb-fade 0.7s ease both; animation-delay: calc(var(--d) * 0.18s); }
-    @keyframes lb-light { from { fill: #4a4358; } }
-    @keyframes lb-fade { from { opacity: 0; } }
-  }
   @media (prefers-color-scheme: dark) {
     .feature.lb {
       --lb-ink: #fff1dc; --lb-soft: #d9cbb8;
@@ -1265,41 +1258,8 @@
           </div>
         </div>
         <figure class="lb-fig">
-          <svg viewBox="0 0 640 440" role="img" aria-label="On the left, a little town: a chapel with a mended stained-glass window, and a neighbour's house with a letter waiting. On the right, a stained-glass window puzzle with row and column counts, its lit panes making a heart.">
-            <g transform="rotate(-2.5 175 220)">
-              <rect x="30" y="52" width="292" height="330" rx="18" fill="#cfeeff" stroke="#e2d7c2" stroke-width="3"/>
-              <circle cx="270" cy="104" r="24" fill="#ffd54d"/>
-              <path d="M70 118h44a13 13 0 0 0 0-26 20 20 0 0 0-38 4 11 11 0 0 0-6 22z" fill="#fff" opacity=".9"/>
-              <path d="M31.500 300q70-46 145-22t144-14v100a16.500 16.500 0 0 1-16.500 16.500h-256a16.500 16.500 0 0 1-16.500-16.500z" fill="#9bd68a"/>
-              <path d="M176 381q-8-52 22-74t18-44" fill="none" stroke="#f1e2bf" stroke-width="16" stroke-linecap="round"/>
-              <!-- the chapel -->
-              <path d="M96 286V196l34-34 34 34v90z" fill="#fffaf0" stroke="#3b3346" stroke-width="4" stroke-linejoin="round"/>
-              <path d="M118 174v-44l12-18 12 18v44z" fill="#fffaf0" stroke="#3b3346" stroke-width="4" stroke-linejoin="round"/>
-              <path d="M112 132l18-28 18 28z" fill="#ff7a59" stroke="#3b3346" stroke-width="4" stroke-linejoin="round"/>
-              <path d="M88 200l42-42 42 42" fill="none" stroke="#ff7a59" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-              <path class="lb-shape" style="--d:0" d="M116 262v-34a14 14 0 0 1 28 0v34z" fill="#ffd54d" stroke="#3b3346" stroke-width="4"/>
-              <path d="M130 214v48M116 240h28" stroke="#3b3346" stroke-width="3"/>
-              <path d="M117 239h12v-23a13 13 0 0 0-12 12z" fill="#ff6f9c"/><path d="M131 241h12v20h-12z" fill="#74b9ff"/>
-              <!-- a neighbour's house with a letter waiting -->
-              <path d="M214 252v-46l32-26 32 26v46z" fill="#ffe9c7" stroke="#3b3346" stroke-width="4" stroke-linejoin="round"/>
-              <path d="M206 210l40-33 40 33" fill="none" stroke="#4a7fd1" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle class="lb-shape" style="--d:1" cx="246" cy="222" r="13" fill="#5fd4d0" stroke="#3b3346" stroke-width="4"/>
-              <path d="M233 222h26M246 209v26" stroke="#3b3346" stroke-width="3"/>
-              <g class="lb-shape" style="--d:2"><rect x="270" y="148" width="34" height="24" rx="4" fill="#fff" stroke="#3b3346" stroke-width="3.500"/><path d="M272 151l15 11 15-11" fill="none" stroke="#ff7a59" stroke-width="3.500" stroke-linejoin="round"/></g>
-              <!-- trees and a townsperson -->
-              <path d="M62 300l16-34 16 34z" fill="#3f9c6a"/><rect x="75" y="298" width="6" height="10" fill="#7a5a3a"/>
-              <circle cx="292" cy="296" r="15" fill="#5fbf7a"/><rect x="289" y="306" width="6" height="12" fill="#7a5a3a"/>
-              <circle cx="196" cy="318" r="6" fill="#ffd9b8"/><path d="M189 342v-10a7 7 0 0 1 14 0v10z" fill="#ff6f9c"/>
-            </g>
-            <g transform="rotate(1.5 500 250)">
-              <path d="M362 400V150a140 120 0 0 1 280 0v250z" fill="#3b3346"/>
-              <path d="M374 392V152a128 108 0 0 1 256 0v240z" fill="#2b2533"/>
-              <g><rect x="402" y="150" width="40" height="40" fill="#4a4358"/><rect class="lb-lit" style="--d:0" x="442" y="150" width="40" height="40" fill="#ffd54d"/><rect x="482" y="150" width="40" height="40" fill="#4a4358"/><rect class="lb-lit" style="--d:1" x="522" y="150" width="40" height="40" fill="#ff6f9c"/><rect x="562" y="150" width="40" height="40" fill="#4a4358"/><rect class="lb-lit" style="--d:2" x="402" y="190" width="40" height="40" fill="#74b9ff"/><rect class="lb-lit" style="--d:3" x="442" y="190" width="40" height="40" fill="#ff6f9c"/><rect class="lb-lit" style="--d:4" x="482" y="190" width="40" height="40" fill="#ffb36b"/><rect class="lb-lit" style="--d:5" x="522" y="190" width="40" height="40" fill="#ff8f70"/><rect class="lb-lit" style="--d:6" x="562" y="190" width="40" height="40" fill="#ffd54d"/><rect class="lb-lit" style="--d:7" x="402" y="230" width="40" height="40" fill="#ffb36b"/><rect class="lb-lit" style="--d:8" x="442" y="230" width="40" height="40" fill="#ff8f70"/><rect class="lb-lit" style="--d:9" x="482" y="230" width="40" height="40" fill="#ffd54d"/><rect class="lb-lit" style="--d:10" x="522" y="230" width="40" height="40" fill="#74b9ff"/><rect class="lb-lit" style="--d:11" x="562" y="230" width="40" height="40" fill="#ff6f9c"/><rect x="402" y="270" width="40" height="40" fill="#4a4358"/><rect class="lb-lit" style="--d:12" x="442" y="270" width="40" height="40" fill="#74b9ff"/><rect class="lb-lit" style="--d:13" x="482" y="270" width="40" height="40" fill="#ff6f9c"/><rect class="lb-lit" style="--d:14" x="522" y="270" width="40" height="40" fill="#ffb36b"/><rect x="562" y="270" width="40" height="40" fill="#4a4358"/><rect x="402" y="310" width="40" height="40" fill="#4a4358"/><rect x="442" y="310" width="40" height="40" fill="#4a4358"/><rect class="lb-lit" style="--d:15" x="482" y="310" width="40" height="40" fill="#ff8f70"/><rect x="522" y="310" width="40" height="40" fill="#4a4358"/><rect x="562" y="310" width="40" height="40" fill="#4a4358"/></g>
-              <g stroke="#2b2533" stroke-width="5" stroke-linecap="round"><line x1="402" y1="150" x2="402" y2="350"/><line x1="442" y1="150" x2="442" y2="350"/><line x1="482" y1="150" x2="482" y2="350"/><line x1="522" y1="150" x2="522" y2="350"/><line x1="562" y1="150" x2="562" y2="350"/><line x1="602" y1="150" x2="602" y2="350"/><line x1="402" y1="150" x2="602" y2="150"/><line x1="402" y1="190" x2="602" y2="190"/><line x1="402" y1="230" x2="602" y2="230"/><line x1="402" y1="270" x2="602" y2="270"/><line x1="402" y1="310" x2="602" y2="310"/><line x1="402" y1="350" x2="602" y2="350"/></g>
-              <g font-family="Fredoka, Archivo, sans-serif" font-weight="700" font-size="21" text-anchor="middle" fill="#fff1dc"><text x="388" y="176">2</text><text x="388" y="216">5</text><text x="388" y="256">5</text><text x="388" y="296">3</text><text x="388" y="336">1</text><text x="422" y="138">2</text><text x="462" y="138">4</text><text x="502" y="138">4</text><text x="542" y="138">4</text><text x="582" y="138">2</text></g>
-            </g>
-          </svg>
-          <figcaption>Your town on the left, one of its windows on the right.</figcaption>
+          <iframe class="lb-demo" src="/lightbox/demo.html" title="Try Lightbox: three stained-glass puzzles, from a guided one to a moderate one" loading="lazy"></iframe>
+          <figcaption>Try it here: a guided window, an easy one, then a moderate one.</figcaption>
         </figure>
       </article>
 
@@ -3049,6 +3009,13 @@
   }
   console.log("%cHi.", "font: 800 20px Archivo, system-ui, sans-serif; color: #1f35c7");
   console.log("There's a database on this page. Press ` to query it.");
+
+  // The Lightbox demo is a frame; it reports how tall its card is so the frame fits it.
+  window.addEventListener("message", function (e) {
+    var f = document.querySelector(".lb-demo");
+    if (!f || e.source !== f.contentWindow || e.origin !== location.origin || !e.data || !(e.data.lightboxDemo > 200)) return;
+    f.style.height = Math.min(900, e.data.lightboxDemo) + "px";
+  });
 </script>
 </body>
 </html>

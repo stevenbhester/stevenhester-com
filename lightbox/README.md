@@ -36,6 +36,7 @@ The iPhone app in `../lightbox-ios` packs this folder inside it.
 | File | What it holds |
 |---|---|
 | `app.js` | Screens (the town map, a building, play, the win screen and kiln), saved progress, hearts, house calls, titles, hints, sound |
+| `demo.html` | Three windows to try (guided, easy, moderate) with no town or saving; framed in the home page's Lightbox tile |
 | `map.js` | The town map: districts, fog, the buildings drawn small, homes, and the life that arrives as buildings are restored |
 | `town.js` | The fourteen buildings in CSS 3D, and which window is which level |
 | `titles.js` | The ranks and honours, their words, and the card drawn when one is shared |
