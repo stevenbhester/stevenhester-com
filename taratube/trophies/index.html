@@ -11,7 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito:wght@400..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../tt.css">
+<!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
+<link rel="stylesheet" href="../tt.css?v=20261207">
 <style>
   .wrap { padding-bottom: 60px; }
   .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
@@ -99,8 +100,8 @@
   <div id="main"><div class="empty">Loading…</div></div>
 </div>
 
-<script src="../tt.js"></script>
-<script src="../tt-awards.js"></script>
+<script src="../tt.js?v=20261207"></script>
+<script src="../tt-awards.js?v=20261207"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
