@@ -1168,13 +1168,22 @@ canvas.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
 .stroke-list b.minus { color: var(--bad); }
 
 /* ---- "game on!" invites and removing a player ---- */
-.invite-panel { display: flex; flex-direction: column; gap: 10px; }
-.invite-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.invite-chip { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-weight: 600; font-size: 15px; padding: 7px 13px; border-radius: 99px; border: 2px solid rgba(255, 255, 255, 0.22); background: transparent; color: var(--muted); cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
-.invite-chip.on { background: var(--mint); border-color: var(--mint); color: #0d3b2e; }
-.invite-chip.sent { border-style: dashed; color: var(--mint); cursor: default; opacity: 0.8; }
-.invite-chip .ic, .invite-chip svg { width: 14px; height: 14px; }
-.invite-note { color: var(--mint); font-weight: 600; font-size: 14px; }
+.invite { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.invite-bar { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: 15px; padding: 8px 2px; cursor: pointer; text-align: left; }
+.invite-bar svg { width: 18px; height: 18px; flex: none; }
+.invite-chev { display: grid; transition: rotate 0.15s; }
+.invite.open .invite-bar { color: var(--ink); }
+.invite.open .invite-chev { rotate: 180deg; }
+.invite-list { display: flex; flex-direction: column; gap: 6px; max-height: 248px; overflow-y: auto; }
+.invite-row { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: rgba(255, 255, 255, 0.05); color: var(--ink); font: inherit; font-weight: 600; font-size: 16px; padding: 10px 12px; border-radius: 12px; cursor: pointer; text-align: left; }
+.invite-row .tick { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 7px; border: 2px solid rgba(255, 255, 255, 0.3); color: transparent; }
+.invite-row .tick svg { width: 14px; height: 14px; }
+.invite-row.on .tick { background: var(--mint); border-color: var(--mint); color: #0d3b2e; }
+.invite-row.all { background: transparent; color: var(--muted); padding-top: 4px; padding-bottom: 4px; }
+.invite-row.sent { cursor: default; opacity: 0.6; }
+.invite-row.sent .tick { border-style: dashed; border-color: var(--mint); color: var(--mint); }
+.invite-row small { color: var(--mint); font-size: 13px; }
+[hidden] { display: none !important; }
 .hint-line.small { font-size: 12px; }
 .player-row [data-kick] { flex: none; opacity: 0.7; }
 

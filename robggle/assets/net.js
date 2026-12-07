@@ -30,7 +30,7 @@ const WS_URL = SERVER.replace(/^http/, 'ws') + '/ws';
 // Build number of this copy of the game. tools/publish_site.sh stamps it (the robggle repo's commit count);
 // 0 means a local, unpublished copy, which never asks anyone to update. ?build=N fakes one on localhost.
 export const BUILD = (() => {
-  const stamped = 25;
+  const stamped = 26;
   const q = new URLSearchParams(location.search).get('build');
   return location.hostname === 'localhost' && q ? +q : stamped;
 })();
@@ -142,6 +142,15 @@ export class Conn {
 export async function fetchLobbies() {
   const r = await fetch(SERVER + '/api/lobbies', { cache: 'no-store' });
   return (await r.json()).lobbies || [];
+}
+// Is this game still going? true or false, or null when the server couldn't say.
+export async function lobbyOpen(code) {
+  try {
+    const r = await fetch(`${SERVER}/api/lobby?c=${encodeURIComponent(code)}`, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return typeof j.open === 'boolean' ? j.open : null;
+  } catch { return null; }
 }
 
 // Native bridge (iOS app). No-ops in a plain browser.

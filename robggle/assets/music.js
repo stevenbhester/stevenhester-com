@@ -3,8 +3,8 @@
 //     the game so the sound effects stay on top.
 //   lobby.m4a (tools/make_lobby.py): plays on the home screen and in the lobby, quietly, until a round starts.
 //   results.m4a (tools/make_lobby.py too): the lobby tune's post-game variant, under the end-of-round show.
-import { audioOut, isMuted } from './sfx.js?v=bda1289-1796606852';
-import { prefs } from './net.js?v=bda1289-1796606852';
+import { audioOut, isMuted } from './sfx.js?v=59955ed-1796608295';
+import { prefs } from './net.js?v=59955ed-1796608295';
 
 // loopStart/loopLen are printed by the tools. The round's 4-bar intro plays once, then it loops from the end
 // of the last theme back to the first; the lobby loops whole. (Looping on exact lengths, not the file's end,

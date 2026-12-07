@@ -1,11 +1,11 @@
 // Robggle client. One file drives three pages: /robggle/ (home), /robggle/game/ (screen), /robggle/join/ (controller).
-import { Conn, fnv, fetchLobbies, haptic, native, IN_APP, SERVER, BUILD, APP_BUILD, PID, fetchLatest, prefs, setPref, CAN_BUZZ } from './net.js?v=bda1289-1796606852';
-import { makeBoard, tileText } from './board.js?v=bda1289-1796606852';
-import { sfx, unlock, audioReady, resetAudio } from './sfx.js?v=bda1289-1796606852';
-import { runReveal, chipHTML, confetti } from './reveal.js?v=bda1289-1796606852';
-import { Chaos, INFO, bananaSVG, setBananaFill } from './chaos.js?v=bda1289-1796606852';
-import { icon } from './icons.js?v=bda1289-1796606852';
-import { startMusic, stopMusic, preloadMusic, startLobbyMusic, startResultsMusic, musicPlaying, setMusicVolume, resetMusic } from './music.js?v=bda1289-1796606852';
+import { Conn, fnv, fetchLobbies, lobbyOpen, haptic, native, IN_APP, SERVER, BUILD, APP_BUILD, PID, fetchLatest, prefs, setPref, CAN_BUZZ } from './net.js?v=59955ed-1796608295';
+import { makeBoard, tileText } from './board.js?v=59955ed-1796608295';
+import { sfx, unlock, audioReady, resetAudio } from './sfx.js?v=59955ed-1796608295';
+import { runReveal, chipHTML, confetti } from './reveal.js?v=59955ed-1796608295';
+import { Chaos, INFO, bananaSVG, setBananaFill } from './chaos.js?v=59955ed-1796608295';
+import { icon } from './icons.js?v=59955ed-1796608295';
+import { startMusic, stopMusic, preloadMusic, startLobbyMusic, startResultsMusic, musicPlaying, setMusicVolume, resetMusic } from './music.js?v=59955ed-1796608295';
 
 const MODE = document.body.dataset.mode; // home | screen | join
 const $root = document.getElementById('root');
@@ -183,7 +183,7 @@ function onMsg(m) {
       native({ inLobby: m.code });
       if (MODE !== 'screen') {
         // The app asks to send notifications the first time you join a game (iOS shows that once).
-        if (firstJoin) { S.past = null; S.pastOff = new Set(); S.inviteNote = ''; native({ push: 'ask' }); }
+        if (firstJoin) { S.past = null; S.pastOff = new Set(); S.inviteNote = ''; S.inviteOpen = false; native({ push: 'ask' }); }
         sendDevice();
         S.conn.send({ t: 'past' });
       }
@@ -247,6 +247,7 @@ function onMsg(m) {
     case 'invited':
       S.inviteNote = m.sent ? `Sent to ${m.sent} ${m.sent === 1 ? 'person' : 'people'}${m.failed ? ` (${m.failed} didn't go through)` : ''}` : "That didn't go through. Try again in a bit.";
       S.inviting = false;
+      if (m.sent) S.inviteOpen = false; // told them: fold the list away again
       if (m.sent) { sfx.like(); haptic('success'); }
       if (S.view === 'lobby' && MODE !== 'screen') renderLobby();
       break;
@@ -289,7 +290,7 @@ function renderHome() {
       <div class="panel-head">${icon('pencil')}<h3>Your name</h3>${gearHTML()}</div>
       <input id="name" class="field" maxlength="14" placeholder="What should we call you?" value="${esc(name)}" autocomplete="nickname">
     </section>
-    ${recent ? `<button class="btn mint wide with-ic" id="rejoin">${icon('refresh')}Rejoin game ${esc(recent.code)}</button>` : ''}
+    ${recent ? `<button class="btn mint wide with-ic" id="rejoin" hidden>${icon('refresh')}Rejoin game ${esc(recent.code)}</button>` : ''}
     <section class="panel">
       <div class="panel-head">${icon('key')}<h3>Have a code?</h3></div>
       <div class="row"><input id="code" class="field code-field grow" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off"><button class="btn" id="go">Join</button></div>
@@ -319,9 +320,18 @@ function renderHome() {
   $root.querySelector('#create').onclick = () => { const n = getName(); if (!n) return; unlock(); connect({ t: 'create', role: 'player', name: n }); };
   const rj = $root.querySelector('#rejoin');
   if (rj) rj.onclick = () => { unlock(); connect({ t: 'join', code: recent.code, token: recent.token, name: nameEl.value.trim() }); };
+  // "Rejoin" only shows while that game still exists; once it's gone the phone forgets it.
+  const checkRejoin = async () => {
+    if (!rj || !rj.isConnected) return;
+    const open = await lobbyOpen(recent.code);
+    if (!rj.isConnected) return;
+    if (open === false) { const l = store.get('rb:last'); if (l && l.code === recent.code) store.del('rb:last'); rj.remove(); }
+    else rj.hidden = false; // (shown too when the server can't be asked, as before)
+  };
   const list = $root.querySelector('#lobbies');
   const load = async () => {
     if (S.view !== 'home') return clearInterval(lobbyPoll);
+    checkRejoin();
     try {
       const ls = await fetchLobbies();
       list.innerHTML = ls.length ? '' : `<div class="empty-note">${icon('sparkle')}No open games right now. Start one!</div>`;
@@ -457,26 +467,29 @@ window.addEventListener('robggle:push', e => {
 function sendDevice() { if (pushInfo && S.conn && S.you && MODE !== 'screen') S.conn.send({ t: 'device', ...pushInfo }); }
 native({ push: 'status' });
 
-// People you've played with before who aren't here. Everyone starts ticked; tap a name to leave them out.
+// People you've played with before who aren't here: one quiet line under the player list that opens a
+// tick-list. Everyone starts ticked; tap a name to leave them out.
 const pastKey = x => `${x.name}|${x.lastAt}`;
 function inviteHTML() {
   const P = S.past;
-  if (!P || !P.ready || !P.list.length) return '';
+  if (!P || !P.ready) return '';
   const can = P.list.filter(x => x.can);
-  const cant = P.list.length - can.length;
+  if (!can.length) return '';
   const fresh = can.filter(x => !x.wait);
   const picked = fresh.filter(x => !S.pastOff.has(pastKey(x)));
-  const chip = x => `<button class="invite-chip ${x.wait ? 'sent' : S.pastOff.has(pastKey(x)) ? '' : 'on'}" data-inv="${x.i}" ${x.wait ? 'disabled' : ''}>${x.wait ? icon('check', 'sm') : ''}${esc(x.name)}</button>`;
-  return `<section class="panel invite-panel">
-    <div class="panel-head">${icon('bell')}<h3>Game on!</h3></div>
-    ${can.length ? `<div class="hint-line">Send a notification to people you've played with. Tapping it brings them straight here.</div>
-    <div class="invite-chips">${can.map(chip).join('')}</div>
-    <button class="btn small wide with-ic" id="inviteSend" ${picked.length && !S.inviting ? '' : 'disabled'}>${icon('bell', 'sm')}${S.inviting ? 'Sending…' : picked.length ? `Notify ${picked.length === fresh.length && picked.length > 1 ? `all ${picked.length}` : picked.length === 1 ? esc(picked[0].name) : `${picked.length} people`}` : fresh.length ? 'Pick someone to notify' : 'Everyone has been told'}</button>` : `<div class="hint-line">Nobody you've played with has notifications on yet. They need the newest Robggle app, with notifications allowed.</div>`}
-    ${S.inviteNote ? `<div class="invite-note">${esc(S.inviteNote)}</div>` : ''}
-    ${can.length && cant ? `<div class="hint-line small">${cant} other${cant === 1 ? '' : 's'} can't get notifications yet (they need the newest app with notifications allowed).</div>` : ''}
-  </section>`;
+  const open = !!S.inviteOpen;
+  const row = x => `<button class="invite-row ${x.wait ? 'sent' : S.pastOff.has(pastKey(x)) ? '' : 'on'}" data-inv="${x.i}" ${x.wait ? 'disabled' : ''}><span class="tick">${icon('check', 'sm')}</span><span class="grow">${esc(x.name)}</span>${x.wait ? '<small>Notified</small>' : ''}</button>`;
+  const all = fresh.length > 2 ? `<button class="invite-row all ${picked.length === fresh.length ? 'on' : ''}" data-inv-all><span class="tick">${icon('check', 'sm')}</span><span class="grow">Everyone</span></button>` : '';
+  const label = S.inviting ? 'Sending…' : picked.length ? `Notify ${picked.length === 1 ? esc(picked[0].name) : picked.length}` : fresh.length ? 'Pick someone' : 'Everyone has been told';
+  return `<div class="invite ${open ? 'open' : ''}">
+    <button class="invite-bar" id="inviteToggle" aria-expanded="${open}">${icon('bell', 'sm')}<span class="grow">${S.inviteNote ? esc(S.inviteNote) : 'Notify past players'}</span><span class="invite-chev">${icon('chev', 'sm')}</span></button>
+    ${open ? `<div class="invite-list">${all}${can.map(row).join('')}</div>
+    <button class="btn small wide with-ic" id="inviteSend" ${picked.length && !S.inviting ? '' : 'disabled'}>${icon('bell', 'sm')}${label}</button>` : ''}
+  </div>`;
 }
 function wireInvite(scope) {
+  const bar = scope.querySelector('#inviteToggle');
+  if (bar) bar.onclick = () => { S.inviteOpen = !S.inviteOpen; if (S.inviteOpen) S.inviteNote = ''; haptic('tick'); renderLobby(); };
   scope.querySelectorAll('[data-inv]').forEach(b => {
     b.onclick = () => {
       const x = S.past.list.find(y => y.i === +b.dataset.inv);
@@ -487,6 +500,14 @@ function wireInvite(scope) {
       renderLobby();
     };
   });
+  const allBtn = scope.querySelector('[data-inv-all]');
+  if (allBtn) allBtn.onclick = () => {
+    const fresh = S.past.list.filter(x => x.can && !x.wait);
+    const allOn = fresh.every(x => !S.pastOff.has(pastKey(x)));
+    for (const x of fresh) { if (allOn) S.pastOff.add(pastKey(x)); else S.pastOff.delete(pastKey(x)); }
+    haptic('tick');
+    renderLobby();
+  };
   const send = scope.querySelector('#inviteSend');
   if (send) send.onclick = () => {
     const picks = S.past.list.filter(x => x.can && !x.wait && !S.pastOff.has(pastKey(x))).map(x => x.i);
@@ -637,8 +658,7 @@ function renderLobby() {
       <button class="icon-btn" id="rename" aria-label="Rename">${icon('pencil')}</button>
     </section>
     ${allianceHTML()}
-    <section class="panel"><div class="panel-head">${icon('users')}<h3>Players</h3><span class="count-pill">${players().length}</span></div>${playersHTML()}</section>
-    ${inviteHTML()}
+    <section class="panel"><div class="panel-head">${icon('users')}<h3>Players</h3><span class="count-pill">${players().length}</span></div>${playersHTML()}${inviteHTML()}</section>
     ${botsHTML()}
     <section class="panel"><div class="panel-head">${icon('sparkle')}<h3>${isHost() ? 'Game settings' : 'This game'}</h3></div>${settingsHTML()}</section>
     <div class="sticky-start">
@@ -1738,7 +1758,7 @@ window.addEventListener('robggle:open', e => {
   if (!want) return;
   try { sessionStorage.setItem('rb:intro', '1'); } catch {}
   const freezeAt = location.hostname === 'localhost' && params.has('introAt') ? +params.get('introAt') : undefined;
-  import('./intro.js?v=bda1289-1796606852').then(m => m.playIntro({ freezeAt })).catch(() => {});
+  import('./intro.js?v=59955ed-1796608295').then(m => m.playIntro({ freezeAt })).catch(() => {});
 })();
 
 if (MODE === 'home') renderLanding();

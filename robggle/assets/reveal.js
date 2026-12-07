@@ -2,10 +2,10 @@
 // words nobody else found get stamped x2. Every device plays it at its own speed: it follows the host's
 // choice until someone picks a speed (or Skip) of their own. Then bonuses, heat maps, loot-box badges, and
 // good/bad sport talk, which is held back until this screen's own show is over.
-import { makeBoard } from './board.js?v=bda1289-1796606852';
-import { sfx } from './sfx.js?v=bda1289-1796606852';
-import { haptic } from './net.js?v=bda1289-1796606852';
-import { ICONS, UI } from './icons.js?v=bda1289-1796606852';
+import { makeBoard } from './board.js?v=59955ed-1796608295';
+import { sfx } from './sfx.js?v=59955ed-1796608295';
+import { haptic } from './net.js?v=59955ed-1796608295';
+import { ICONS, UI } from './icons.js?v=59955ed-1796608295';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initial = n => esc((n || '?').trim().charAt(0).toUpperCase() || '?');
