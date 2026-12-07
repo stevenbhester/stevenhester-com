@@ -350,3 +350,15 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bord
 .promo-card .btn + .btn { margin-top: 0; }
 .sharecard { z-index: 60; }
 .sharecard img { width: min(300px, 80vw); border-radius: 14px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); -webkit-touch-callout: default; user-select: auto; }
+
+/* Badges: a quiet row on the win screen, and a button on the map that opens the badge page. */
+.badgebtn { position: relative; }
+.badgebtn .dot { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: #ff5d5d; box-shadow: 0 0 0 2px #fff; }
+.badgerow { display: none; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px; margin: 2px 0 4px; }
+.badgerow.on { display: flex; animation: fade .4s both; }
+.badgerow > small { flex-basis: 100%; text-align: center; font: 600 12px var(--f-display); letter-spacing: .14em; text-transform: uppercase; color: #ffd34d; }
+.badgerow .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(255, 255, 255, .14); }
+.badgerow .chip .medal { width: 26px; height: 26px; }
+.badgerow .chip .medal b { font-size: 13px; }
+.badgerow .chip > b { font: 600 13px var(--f-display); color: #fff3d6; }
+.ladder li.new { box-shadow: inset 0 0 0 3px #ffc53d; background: #fff; }

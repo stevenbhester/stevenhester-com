@@ -13,7 +13,7 @@ import { RANKS, rankAt, HONOURS, honour, drawCard, duo } from './titles.js';
 import { seeded, hash, finger } from './util.js';
 
 const MODES = { glass, overlap };
-const BUILD = 14;
+const BUILD = 15;
 const AHEAD = 2;   // how many levels past the first unsolved one are open
 const root = document.getElementById('root'), modal = document.getElementById('modal');
 
@@ -28,11 +28,11 @@ const KEY = 'lightbox:v1';
 // mosaics: for a mosaic in progress, which tiles are done, its shared hearts, time, and whether a hint was used.
 // xp: experience, for the glazier's rank. spins: how many times the kiln has been spun.
 // calls: house calls finished. jobs: the house calls on offer now ({ n, home }) and the number of the next one.
-// served: homes with a window put in, and its colour. honours: titles earned, with when. wear: the one being worn.
+// served: homes with a window put in, and its colour. honours: badges earned, with when. badgesSeen: how many the badge page has shown.
 // stats: running counts some honours need.
 const fresh = () => ({ v13: true, solved: { overlap: {}, glass: {} }, saves: {}, musicVol: 0.8, sfxVol: 0.8, haptics: 'medium', hintMode: 'explain', hintLimit: true, colours: 'hint',
   playMode: 'tap', glassColour: true, lockDrag: true, halfGlow: false, bld: null, restored: {}, endless: { overlap: 0, glass: 0 }, seenHelp: {}, at: {}, mosaics: {}, xp: 0, spins: 0,
-  calls: 0, jobs: { board: [], next: 0 }, served: {}, honours: {}, wear: null, stats: { clean: 0, triples: 0, cold: 0, plain: 0, streak: 0, day: '' } });
+  calls: 0, jobs: { board: [], next: 0 }, served: {}, honours: {}, badgesSeen: null, stats: { clean: 0, triples: 0, cold: 0, plain: 0, streak: 0, day: '' } });
 function load() {
   try {
     const j = JSON.parse(localStorage.getItem(KEY)); if (!j) return fresh();
@@ -112,8 +112,9 @@ function rankInfo(xp = S.xp) {
 const medal = (k, big) => `<span class="medal${big ? ' big' : ''}" style="--a:${duo(k)[0]};--b:${duo(k)[1]}"><b>${k + 1}</b></span>`;
 // The same for an honour, with its emblem in the middle.
 const roundel = (h, big) => { const n = HONOURS.indexOf(h); return `<span class="medal mark${big ? ' big' : ''}" style="--a:${duo(n)[0]};--b:${duo(n + 2)[1]}"><b>${h.mark}</b></span>`; };
-// What the player is called: a title they have chosen to wear, or their rank.
-const calledNow = () => (S.wear && S.honours[S.wear] != null && honour(S.wear) ? honour(S.wear).name : rankInfo().name);
+// What the player is called: their rank. Badges are kept on their own page.
+const calledNow = () => rankInfo().name;
+const badgeCount = () => HONOURS.filter(h => S.honours[h.id] != null).length;
 
 /* ── which puzzle ── */
 const lv = i => glass.levels[i];
@@ -172,6 +173,7 @@ function drawThumbs(scope = root) {
   });
 }
 const ICON = {
+  badge: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M7.5 2h3.2l1.3 4.2L13.3 2h3.2l-2 6.3A6.5 6.5 0 1 1 9.5 8.3zM12 10.2a4.3 4.3 0 1 0 0 8.6 4.3 4.3 0 0 0 0-8.6zm0 1.6 1.1 2.1 2.3.3-1.7 1.6.4 2.3-2.1-1.1-2.1 1.1.4-2.3-1.7-1.6 2.3-.3z"/></svg>',
   gear: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
   map: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" opacity=".95"/></svg>',
   lock: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 10V7.5a5 5 0 0 1 10 0V10h1.2c.7 0 1.3.6 1.3 1.3v8.4c0 .7-.6 1.3-1.3 1.3H5.8c-.7 0-1.3-.6-1.3-1.3v-8.4c0-.7.6-1.3 1.3-1.3zm2.4 0h5.2V7.5a2.6 2.6 0 0 0-5.2 0z"/></svg>',
@@ -347,7 +349,7 @@ function playScreen(r) {
   const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // time: seconds spent so far. helped: whether a hint has been used. hp: hearts left, in nonogram play.
   const ms = mosaic ? mosaicState(r.i) : null;
-  play = { r, key, game, cv, ctx, size, puzzle, title, sub, lit: false, time: ms ? ms.t : (saved && saved.t) || 0, helped: ms ? ms.h : !!(saved && saved.h), hp: ms ? ms.hp : saved && saved.hp != null ? saved.hp : 3, sw, mosaic, ms, shown: false, job, slips: 0, revived: false, news: [] };
+  play = { r, key, game, cv, ctx, size, puzzle, title, sub, lit: false, time: ms ? ms.t : (saved && saved.t) || 0, helped: ms ? ms.h : !!(saved && saved.h), hp: ms ? ms.hp : saved && saved.hp != null ? saved.hp : 3, sw, mosaic, ms, shown: false, job, slips: 0, revived: false, news: [], badges: [] };
   if (r.kind === 'level') { S.at[r.mode] = r.i; if (isGlass) S.bld = chapterIndex(r.i); }
   window.scrollTo(0, 0);
   if (isGlass) { game.plain = !S.glassColour; game.switchMode = sw; game.onMistake = mistake; game.lockLine = !!S.lockDrag; game.halfGlow = S.halfGlow === true; }
@@ -520,6 +522,7 @@ function winScreen(xp, t, star, name) {
       <div class="payout" id="payout">&nbsp;</div>
     </div>
     <div class="rankrow" id="rankrow"></div>
+    <div class="badgerow" id="badgerow"></div>
     <div class="win-btns" id="winbtns"><button class="btn spin" data-act="spin">Spin the kiln</button></div>
   </div>`;
   modal.hidden = false; modal.className = 'full';
@@ -559,13 +562,13 @@ function spin() {
     p.innerHTML = mult === 5 ? `<b class="jack">SUNSTONE JACKPOT! ×5</b>` : mult === 3 ? `<b class="jack">Triple ${GEMS[res[0]][2].toLowerCase()}! ×3</b>` : mult === 2 ? `<b>A pair! ×2</b>` : '<span>No match this time</span>';
     document.getElementById('xpnum').innerHTML = `+${gain}`;
     if (mult > 1) { sfx.jackpot(); document.getElementById('kiln').classList.add('hot'); }
-    showRank(before, S.xp);
+    showRank(before, S.xp); showBadges();
     const { r } = play, more = r.kind === 'level' ? r.i + 1 < MODES[r.mode].levels.length : true;
     const k = r.mode === 'glass' && r.kind === 'level' ? chapterIndex(r.i) : -1, whole = k >= 0 && bldDone(k) && !(S.restored || {})[k];
     document.getElementById('winbtns').innerHTML = whole ? `<button class="btn green" data-go="#/b/${k}">See ${esc(glass.chapters[k].name.replace(/^The /, 'the '))} restored ›</button>`
       : play.job ? `<button class="btn green" data-go="#/">Back to the town ›</button>${S.jobs.board.length ? '<button class="btn ghost" data-act="jobs">More house calls</button>' : ''}`
       : `${more ? `<button class="btn green" data-act="next">${k >= 0 ? 'Back to the building ›' : 'Next ›'}</button>` : ''}${k >= 0 ? '' : `<button class="btn ghost" data-act="tomap">All levels</button>`}`;
-    // New titles, one card at a time: a promotion first, then any honours.
+    // A promotion gets its card. Badges only show in the row under the rank bar.
     if (rankAt(S.xp) > rankAt(before)) play.news.unshift({ kind: 'rank', k: rankAt(S.xp) });
     persist();
     if (play.news.length) setTimeout(showNews, 1100);
@@ -578,25 +581,31 @@ function showRank(from, to) {
   el.innerHTML = `${medal(b.k)}<div><b>${esc(b.name)}</b><i class="xpbar"><i id="xpfill" style="width:${((same ? a.frac : 0) * 100).toFixed(1)}%"></i></i><small>${b.last ? 'Top rank' : `${b.need - b.into} to ${esc(RANKS[b.k + 1][1])}`}</small></div>`;
   requestAnimationFrame(() => requestAnimationFrame(() => { const f = document.getElementById('xpfill'); if (f) f.style.width = `${(b.frac * 100).toFixed(1)}%`; }));
 }
-// The moment a title is earned: a card over the win screen, with a way to share it. One at a time.
+// A promotion: a card over the win screen, with a way to share it.
 function showNews() {
   if (!play || !play.news.length) return;
   const w = document.getElementById('win'); if (!w || w.querySelector('.promo')) return;
-  const n = play.news.shift(), h = n.kind === 'honour' ? honour(n.id) : null;
+  const n = play.news.shift();
   sfx.rank();
   const el = document.createElement('div'); el.className = 'promo';
-  el.innerHTML = `<div class="promo-card"><div class="rays"></div><small>${h ? 'Title earned' : 'Promoted!'}</small>${h ? roundel(h, true) : medal(n.k, true)}<h2>${esc(h ? h.name : RANKS[n.k][1])}</h2><p>${esc(h ? h.quip : RANKS[n.k][2])}</p>
-    <button class="btn spin" data-act="share" data-kind="${n.kind}" data-id="${h ? h.id : n.k}">Share this</button>
-    ${h ? `<button class="btn" data-act="wear" data-id="${h.id}">Wear this title</button>` : ''}
+  el.innerHTML = `<div class="promo-card"><div class="rays"></div><small>Promoted!</small>${medal(n.k, true)}<h2>${esc(RANKS[n.k][1])}</h2><p>${esc(RANKS[n.k][2])}</p>
+    <button class="btn spin" data-act="share" data-kind="rank" data-id="${n.k}">Share this</button>
     <button class="btn green" data-act="promo-ok">${play.news.length ? 'Next ›' : 'Onward'}</button></div>`;
   w.appendChild(el);
 }
-// An honour is earned once. Returns true the first time.
+// Badges earned on this job: a quiet row on the win screen. They are all kept on the badge page.
+function showBadges() {
+  const el = document.getElementById('badgerow'); if (!el || !play || !play.badges.length) return;
+  el.innerHTML = `<small>${play.badges.length === 1 ? 'New badge' : `${play.badges.length} new badges`}</small>` +
+    play.badges.map(id => honour(id)).filter(Boolean).map(h => `<span class="chip">${roundel(h)}<b>${esc(h.name)}</b></span>`).join('');
+  el.classList.add('on');
+}
+// A badge is earned once. Returns true the first time.
 function grant(id) {
   if (S.honours[id] != null || !honour(id)) return false;
-  S.honours[id] = Date.now(); if (play) play.news.push({ kind: 'honour', id }); return true;
+  S.honours[id] = Date.now(); if (play) play.badges.push(id); return true;
 }
-// After a puzzle is finished: keep the running counts, and hand out any honours it earned.
+// After a puzzle is finished: keep the running counts, and hand out any badges it earned.
 function deeds(t, star) {
   const { r } = play, st = S.stats, l = r.kind === 'level' && r.mode === 'glass' ? lv(r.i) : null, N = play.puzzle.N || 0;
   const today = new Date(), day = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, yest = new Date(today.getTime() - 864e5);
@@ -618,7 +627,7 @@ function deeds(t, star) {
     if (bldDone(k)) { grant('b' + k); if (d >= 0 && districtDone(d)) grant('d' + d); if (glass.chapters.every((c, q) => bldDone(q))) grant('town'); }
   }
 }
-// Players from before honours get the ones their finished buildings and windows already earned, without the fanfare.
+// Players from before badges get the ones their finished buildings and windows already earned, without the fanfare.
 function backfill() {
   const give = id => { if (S.honours[id] == null && honour(id)) S.honours[id] = 0; };
   if (Object.keys(S.solved.glass).length) give('first');
@@ -633,7 +642,7 @@ async function share(kind, id) {
   try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* draw with what there is */ }
   const cv = document.createElement('canvas'), done = glass.chapters.filter((c, q) => bldDone(q)).length;
   drawCard(cv, { kind, k, mark: h ? h.mark : '', title, quip: h ? h.quip : RANKS[k][2], foot: `${solvedCount('glass')} windows fixed · ${done} ${done === 1 ? 'building' : 'buildings'} restored` });
-  const text = `I just earned “${title}” in Lightbox.`;
+  const text = h ? `I just earned the “${title}” badge in Lightbox.` : `I just made “${title}” in Lightbox.`;
   if (native) return native.postMessage({ share: cv.toDataURL('image/png'), text });
   cv.toBlob(async blob => {
     const file = new File([blob], 'lightbox-title.png', { type: 'image/png' });
@@ -688,25 +697,27 @@ function settings() {
     <div class="row tall"><span>Numbers change colour<small>Green when met, red when broken</small></span>${seg('colours', [['off', 'Never'], ['hint', 'With a hint'], ['on', 'Always']])}</div>
     <button class="btn go" data-act="close">Done</button></div>`);
 }
-// Titles: the career ladder, and the honours.
-function ranks(tab = 'career') {
-  const me = rankAt(S.xp), got = HONOURS.filter(h => S.honours[h.id] != null).length;
-  const tabs = `<div class="seg tabs"><button class="${tab === 'career' ? 'on' : ''}" data-act="titles" data-tab="career">Career</button><button class="${tab === 'honours' ? 'on' : ''}" data-act="titles" data-tab="honours">Honours ${got}/${HONOURS.length}</button></div>`;
-  if (tab === 'career') {
-    openModal(`<div class="sheet ranks"><h3>Your glazier’s career</h3>${tabs}<p>${S.xp} experience. Finish windows and spin the kiln to rise.</p>
-      <ol class="ladder">${RANKS.map(([xp, name, quip], k) => `<li class="${k < me ? 'past' : k === me ? 'now' : 'next'}">${medal(k)}<div><b>${esc(name)}</b><small>${k <= me ? esc(quip) : `${xp} experience`}</small></div>${k === me ? `<button class="mini" data-act="share" data-kind="rank" data-id="${k}">Share</button>` : ''}</li>`).reverse().join('')}</ol>
-      <button class="btn go" data-act="close">Back to work</button></div>`);
-    const now = modal.querySelector('.ladder .now'); if (now) now.scrollIntoView({ block: 'center' });
-    return;
-  }
+// The career ladder: the glazier's ranks, climbed with experience.
+function ranks() {
+  const me = rankAt(S.xp);
+  openModal(`<div class="sheet ranks"><h3>Your glazier’s career</h3><p>${S.xp} experience. Finish windows and spin the kiln to rise.</p>
+    <ol class="ladder">${RANKS.map(([xp, name, quip], k) => `<li class="${k < me ? 'past' : k === me ? 'now' : 'next'}">${medal(k)}<div><b>${esc(name)}</b><small>${k <= me ? esc(quip) : `${xp} experience`}</small></div>${k === me ? `<button class="mini" data-act="share" data-kind="rank" data-id="${k}">Share</button>` : ''}</li>`).reverse().join('')}</ol>
+    <button class="btn go" data-act="close">Back to work</button></div>`);
+  const now = modal.querySelector('.ladder .now'); if (now) now.scrollIntoView({ block: 'center' });
+}
+// Badges: every one earned, newest first, then the ones still to get and how.
+function badges() {
+  const got = badgeCount(), fresh = Math.max(0, got - S.badgesSeen);
+  S.badgesSeen = got; persist();
+  const dot = document.querySelector('.badgebtn .dot'); if (dot) dot.remove();
   const how = h => h.how || (h.building != null ? (glass.chapters[h.building] ? `Restore ${glass.chapters[h.building].name}.` : 'Restore a building not yet in town.') : `Restore every building in ${map.DISTRICTS[h.district].name}.`);
-  const item = h => {
-    const at = S.honours[h.id], on = at != null;
-    return `<li class="${on ? 'past' : 'next'}${S.wear === h.id ? ' worn' : ''}">${on ? roundel(h) : '<span class="medal mark"><b>?</b></span>'}<div><b>${esc(h.name)}</b><small>${esc(on ? h.quip : how(h))}</small>
-      ${on ? `<span class="acts"><button class="mini" data-act="wear" data-id="${h.id}">${S.wear === h.id ? 'Wearing ✓' : 'Wear'}</button><button class="mini" data-act="share" data-kind="honour" data-id="${h.id}">Share</button></span>` : ''}</div></li>`;
-  };
   const mine = HONOURS.filter(h => S.honours[h.id] != null).sort((a, b) => S.honours[b.id] - S.honours[a.id]), rest = HONOURS.filter(h => S.honours[h.id] == null);
-  openModal(`<div class="sheet ranks"><h3>Honours</h3>${tabs}<p>Titles for particular deeds. Wear one in place of your rank${S.wear ? `, or <button class="link" data-act="wear" data-id="">go back to your rank</button>` : ''}.</p>
+  const item = (h, n) => {
+    const on = S.honours[h.id] != null;
+    return `<li class="${on ? 'past' : 'next'}${on && n < fresh ? ' new' : ''}" data-id="${h.id}">${on ? roundel(h) : '<span class="medal mark"><b>?</b></span>'}<div><b>${esc(h.name)}</b><small>${esc(on ? h.quip : how(h))}</small></div>
+      ${on ? `<button class="mini" data-act="share" data-kind="honour" data-id="${h.id}">Share</button>` : ''}</li>`;
+  };
+  openModal(`<div class="sheet ranks"><h3>Badges</h3><p>${got} of ${HONOURS.length} earned. Badges come with particular jobs: a building restored, a clean run, a lucky kiln, a late night.</p>
     <ol class="ladder honours">${mine.map(item).join('')}${rest.map(item).join('')}</ol>
     <button class="btn go" data-act="close">Back to work</button></div>`);
 }
@@ -770,6 +781,7 @@ function mapScreen() {
   root.innerHTML = `<main class="town map">
     <header class="hudbar">
       <button class="round" data-act="settings" aria-label="Settings">${ICON.gear}</button>
+      <button class="round badgebtn" data-act="badges" aria-label="Badges">${ICON.badge}${badgeCount() > S.badgesSeen ? '<i class="dot"></i>' : ''}</button>
       <button class="rankchip" data-act="ranks">${medal(rk.k)}<span><b>${esc(calledNow())}</b><i class="xpbar"><i style="width:${(rk.frac * 100).toFixed(1)}%"></i></i></span></button>
       <button class="round" data-act="help" data-mode="glass" aria-label="How to play">?</button>
     </header>
@@ -848,15 +860,10 @@ document.addEventListener('click', e => {
   const a = b.dataset.act;
   if (a === 'settings') settings();
   else if (a === 'ranks') { sfx.tick(); ranks(); }
-  else if (a === 'titles') { sfx.tick(); ranks(b.dataset.tab); }
+  else if (a === 'badges') { sfx.tick(); badges(); }
   else if (a === 'jobs') { sfx.tick(); if (play) go('#/'); jobList(); }
   else if (a === 'job') { sfx.tick(); jobCard(+b.dataset.n); }
   else if (a === 'share') { sfx.tick(); share(b.dataset.kind, b.dataset.id); }
-  else if (a === 'wear') {
-    S.wear = b.dataset.id && S.wear !== b.dataset.id ? b.dataset.id : null; persist(); sfx.tick();
-    if (b.closest('.promo')) b.textContent = S.wear ? 'Wearing it ✓' : 'Wear this title'; else ranks('honours');
-    const chip = document.querySelector('.rankchip b:not(.medal b)'); if (chip) chip.textContent = calledNow();
-  }
   else if (a === 'boarded') { sfx.off(true); const t = document.getElementById('townhint'); if (t) t.textContent = 'Boarded up for now. Fix the cracked windows and these open.'; }
   else if (a === 'set') {
     const v = b.dataset.val === 'true' ? true : b.dataset.val === 'false' ? false : b.dataset.val;
@@ -919,7 +926,7 @@ document.addEventListener('change', e => { const k = e.target.dataset && e.targe
 // The map sets its own scroll; the browser's memory of it would fight that.
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.addEventListener('hashchange', route);
-backfill(); jobBoard(); persist();
+backfill(); if (S.badgesSeen == null) S.badgesSeen = badgeCount(); jobBoard(); persist();
 route();
 
 // Handy when testing from the browser console.

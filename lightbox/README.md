@@ -25,8 +25,9 @@ letters wait on houses in the town, each a small window for a named neighbour, w
 the window on their house.
 
 Finishing levels earns experience for the player's **glazier rank** (30 of them), and feats, buildings and districts
-earn **honours** (45), any of which can be worn as the player's title (`titles.js`). Earning one shows a card that
-can be shared as a picture. After each win the **Lucky Kiln** spins three reels of gems, and a pair, a triple or
+earn **badges** (45, called honours in `titles.js`). A promotion shows a card; badges appear quietly in a row on the
+win screen and are kept on the badge page, opened from the button beside Settings on the town map. Either can be
+shared as a picture. After each win the **Lucky Kiln** spins three reels of gems, and a pair, a triple or
 three sunstones multiplies that win's experience by 2, 3 or 5.
 
 The iPhone app in `../lightbox-ios` packs this folder inside it.

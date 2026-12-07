@@ -1,7 +1,7 @@
-// TITLES: everything a glazier can be called. Two kinds:
+// TITLES AND BADGES. Two kinds:
 //   RANKS    the career ladder, climbed with experience, one rung at a time
-//   HONOURS  titles for particular deeds: a building restored, a clean run, a lucky kiln, a late night
-// Any title earned can be worn in place of the rank's name, and the moment of earning one makes a card to share.
+//   HONOURS  badges for particular deeds: a building restored, a clean run, a lucky kiln, a late night
+// Ranks are the player's title. Badges are collected on their own page; either can be shared as a card.
 
 // [experience needed, name, what they say about you]
 export const RANKS = [
@@ -137,7 +137,7 @@ export function drawCard(cv, o) {
   if (o.kind === 'rank') { c.fillStyle = '#3b3346'; c.font = '700 124px Fredoka, ui-rounded, system-ui, sans-serif'; c.fillText(String(o.k + 1), cx, cy + 6); }
   else { c.font = '120px "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; c.fillText(o.mark, cx, cy + 10); }
   // Words.
-  c.fillStyle = 'rgba(255,255,255,.7)'; c.font = '600 38px Fredoka, ui-rounded, system-ui, sans-serif'; c.fillText(o.kind === 'rank' ? `PROMOTED · RANK ${o.k + 1} OF ${RANKS.length}` : 'TITLE EARNED', W / 2, 792);
+  c.fillStyle = 'rgba(255,255,255,.7)'; c.font = '600 38px Fredoka, ui-rounded, system-ui, sans-serif'; c.fillText(o.kind === 'rank' ? `PROMOTED · RANK ${o.k + 1} OF ${RANKS.length}` : 'BADGE EARNED', W / 2, 792);
   c.fillStyle = '#fff'; let size = 104; c.font = `700 ${size}px Fredoka, ui-rounded, system-ui, sans-serif`;
   while (c.measureText(o.title).width > W - 180 && size > 56) { size -= 4; c.font = `700 ${size}px Fredoka, ui-rounded, system-ui, sans-serif`; }
   c.fillText(o.title, W / 2, 888);
