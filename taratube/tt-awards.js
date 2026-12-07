@@ -3,7 +3,9 @@
 // out wait in line for the next entry. With nothing special, the entry pulls a sticker for the
 // sticker book, gacha style (rarity rolled from the entry's id, unseen stickers first).
 //
-// TTA.compute(events)   -> [{ id, def, detail, at, eventId, n, sticker? }] one per event, oldest first
+// TTA.compute(events, graduation)   -> [{ id, def, detail, at, eventId, n, sticker? }] one per event, oldest first.
+//                       With a graduation time (Operation Tube-Free), every trophy and sticker still missing
+//                       follows, marked grad: true, and last of all the final trophy, marked ult: true.
 // TTA.reveal(award, { capsule, onClose })   the lootbox animation; tap skips, tap again closes
 // TTA.unlock()          call inside a tap before any await, so iPhone lets sound play later
 const TTA = (() => {
@@ -14,6 +16,7 @@ const TTA = (() => {
     rare:      { n: 3, label: 'Rare',      stars: 3, c1: '#6fa8ff', c2: '#9a7cf0' },
     epic:      { n: 4, label: 'Epic',      stars: 4, c1: '#c06cff', c2: '#ff5fb7' },
     legendary: { n: 5, label: 'Legendary', stars: 5, c1: '#ffd166', c2: '#ff9a3c' },
+    mythic:    { n: 6, label: 'Mythic',    stars: 6, c1: '#ff9dbb', c2: '#9a7cf0' },
   };
   const D = (ms) => TT.dur(ms, { short: true });
   const hm = d => d.getHours() * 60 + d.getMinutes();
@@ -138,6 +141,8 @@ const TTA = (() => {
     holiday('birthday', 'Birthday Girl', '🎂', 'legendary', 'Tara\'s birthday', d => d.getMonth() === 4 && d.getDate() === 6),
   ];
   const BY = Object.fromEntries(ACH.map(a => [a.id, a]));
+  // The one trophy no tube can earn: it comes from pressing the button when she's done for good.
+  const ULT = { id: 'tubefree', name: 'Tube-Free Forever', icon: '💫', rarity: 'mythic', ult: true, hint: `Complete ${TT.OP}` };
 
   // ----- stickers (the "nothing special" pull) -----
   const STICKERS = [
@@ -163,7 +168,7 @@ const TTA = (() => {
   }
 
   // ----- compute -----
-  function compute(evs) {
+  function compute(evs, grad) {
     const out = [];
     const granted = new Map();    // key -> times
     const pending = new Map();    // one-time key -> { def, detail } waiting for a free entry
@@ -231,6 +236,20 @@ const TTA = (() => {
       if (!run || run.side !== e.side) run = { side: e.side, start: e.at };
       if (lastDay !== dk) { c.bestStreak = Math.max(c.bestStreak, c.streak); lastDay = dk; }
     });
+
+    // Graduation: everything still locked is handed over at once, then the final trophy.
+    if (grad) {
+      const give = (def, detail, extra) => out.push({ id: def.id, def, detail, n: 1, at: grad, grad: true, ...extra });
+      for (const s of STICKERS) if (!stickers.has(s.id)) give(s, `Unlocked by ${TT.OP}`, { sticker: true });
+      // Trophies that were earned but still waiting in line arrive with their own story.
+      const waiting = new Map([...pending.values()].map(p => [p.def.id, p]));
+      for (const a of [...ACH].sort((x, y) => RAR[x.rarity].n - RAR[y.rarity].n)) {
+        if (granted.has(a.id)) continue;
+        const w = waiting.get(a.id);
+        give(a, w ? w.detail : `Unlocked by ${TT.OP}. No tube required.`);
+      }
+      give(ULT, 'Done with tubes. For good.', { ult: true });
+    }
     return out;
   }
   // The trophy in a run of entries for a given event.
@@ -299,6 +318,7 @@ const TTA = (() => {
     },
     fanfare(rank, out = bus(), t = ac && ac.currentTime) {
       if (!out) return;
+      rank = Math.min(rank, 5);
       const steps = [[0, 4, 7], [0, 4, 7, 12], [0, 4, 7, 12, 16], [0, 4, 7, 11, 12, 16, 19], [0, 4, 7, 12, 16, 19, 24, 28]][rank - 1];
       const gap = rank >= 4 ? 0.075 : 0.09;
       steps.forEach((s, k) => {
@@ -415,6 +435,7 @@ const TTA = (() => {
   // A fun brag for texting family: what happened with the tube, and what she won.
   function shareText(aw) {
     const e = aw.ev, r = RAR[aw.def.rarity];
+    if (aw.ult) return `${TT.KID} is done with NG tubes. For good.\n${aw.def.icon} ${aw.def.name}: the final trophy. ${'★'.repeat(r.stars)} ${r.label}\n✦ TaraTube`;
     const why = e && { pulled: 'after she yanked the old one out 🙈', tape: 'for a fresh tape job 🩹', aged: 'because the old one retired 🥳' }[e.reason];
     const what = e ? (e.kind === 'new' ? 'a brand-new NG tube' : 'her NG tube re-dropped') : null;
     const lines = [
@@ -441,7 +462,7 @@ const TTA = (() => {
   // history: optional list of dates this trophy was earned, shown under the card.
   function reveal(aw, { capsule = true, onClose, history } = {}) {
     style();
-    const r = RAR[aw.def.rarity], rank = r.n;
+    const r = RAR[aw.def.rarity], rank = Math.min(r.n, 5);   // mythic borrows the legendary show
     const el = document.createElement('div');
     el.className = `aw r${rank}`;
     el.style.setProperty('--c1', r.c1); el.style.setProperty('--c2', r.c2);
@@ -519,5 +540,5 @@ const TTA = (() => {
     return map;
   }
 
-  return { shareText, compute, forEvent, reveal, unlock, shelf, ACH, STICKERS, RAR, BY, muted };
+  return { shareText, compute, forEvent, reveal, unlock, shelf, ACH, STICKERS, RAR, BY, ULT, muted };
 })();

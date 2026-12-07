@@ -103,10 +103,10 @@
   <header class="top">
     <a class="brand" href="../">
       <span id="brandStar"></span>
-      <div><span class="h1" style="font:600 28px/1 var(--display)">Tara<b style="color:var(--blush);font-weight:600">Tube</b></span><small>stats &amp; records</small></div>
+      <div><span class="h1">Tara<b>Tube</b></span><small>stats &amp; records</small></div>
     </a>
-    <div style="display:flex;gap:8px"><a class="pill-btn" href="../trophies/" aria-label="Trophy cabinet" style="padding:10px 13px;background:color-mix(in srgb, var(--sun) 40%, var(--surface));color:var(--ink)">🏆</a>
-    <a class="pill-btn" href="../">
+    <div class="top-btns"><a class="pill-btn gold opt" href="../trophies/" aria-label="Trophy cabinet">🏆</a>
+    <a class="pill-btn" href="../" id="homeBtn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Log</a></div>
   </header>
 
@@ -144,15 +144,24 @@
       $('main').innerHTML = `<div class="empty">${TT.STAR}<p>No tube logs yet.<br>Log the first one and the stats show up here.</p><a class="pill-btn" href="../">Log one</a></div>`;
       return;
     }
-    const s = TT.stats(evs);
+    // After Operation Tube-Free the numbers stop at that moment: the last tube ended there.
+    const g = TT.grad();
+    const s = TT.stats(evs, g || new Date());
     const now = Date.now();
-    const trend = s.prev7 ? (s.last7 < s.prev7 ? `down from ${s.prev7}` : s.last7 > s.prev7 ? `up from ${s.prev7}` : 'same as the week before') : 'this week';
-    let h = `<section class="tiles">
+    const trend = s.prev7 ? (s.last7 < s.prev7 ? `down from ${s.prev7}` : s.last7 > s.prev7 ? `up from ${s.prev7}` : 'same as the week before') : (g ? '&nbsp;' : 'this week');
+    const lastTube = s.tubes[s.tubes.length - 1];
+    const redrops = lastTube ? `${lastTube.redrops} re-drop${lastTube.redrops === 1 ? '' : 's'}` : '';
+    let h = `<section class="tiles">` + (g ? `
+      <div class="card tile lilac"><p class="label">Tube-free for</p><div class="v">${durHTML(now - g)}</div>
+        <div class="d">since ${esc(TT.shortDate(g))} ✦ ${esc(TT.OP)}</div></div>
+      <div class="card tile pink"><p class="label">The last tube lasted</p><div class="v">${s.lastNew ? durHTML(s.sinceNew) : '—'}</div>
+        <div class="d">${redrops || '&nbsp;'}</div></div>
+      <div class="card tile"><p class="label">Drops, final 7 days</p><div class="v">${s.last7}</div><div class="d">${trend}</div></div>` : `
       <div class="card tile lilac"><p class="label">Since last drop</p><div class="v">${durHTML(s.sinceLast)}</div>
         <div class="d">${s.longestGap ? (s.onRecord ? '✦ new record!' : `record: ${TT.dur(s.longestGap.ms, { short: true })}`) : '&nbsp;'}</div></div>
       <div class="card tile pink"><p class="label">This tube's age</p><div class="v">${s.lastNew ? durHTML(s.sinceNew) : '—'}</div>
-        <div class="d">${s.tubes.length ? `${s.tubes[s.tubes.length - 1].redrops} re-drop${s.tubes[s.tubes.length - 1].redrops === 1 ? '' : 's'} so far` : '&nbsp;'}</div></div>
-      <div class="card tile"><p class="label">Drops, last 7 days</p><div class="v">${s.last7}</div><div class="d">${trend}</div></div>
+        <div class="d">${redrops ? redrops + ' so far' : '&nbsp;'}</div></div>
+      <div class="card tile"><p class="label">Drops, last 7 days</p><div class="v">${s.last7}</div><div class="d">${trend}</div></div>`) + `
       <div class="card tile"><p class="label">All time</p><div class="v">${s.total}</div><div class="d">${s.news} new · ${s.sames} same</div></div>
     </section>`;
 
@@ -161,11 +170,11 @@
     const span = g => `${TT.shortDate(g.from)} → ${TT.shortDate(g.to)}`;
     if (s.longestGap) rec.push(['🏆', 'sun', 'Longest stretch, no drops', span(s.longestGap), TT.dur(s.longestGap.ms, { short: true })]);
     if (s.avgGap) rec.push(['⏱️', 'lilac', 'Average time between drops', `over ${s.gaps.length} gaps`, TT.dur(s.avgGap, { short: true })]);
-    if (s.longestTube && s.news) rec.push(['💖', 'pink', 'Longest-lasting tube', `from ${TT.shortDate(s.longestTube.start)}${s.longestTube.open ? ', still going' : ''}`, TT.dur(s.longestTube.end - s.longestTube.start, { short: true })]);
+    if (s.longestTube && s.news) rec.push(['💖', 'pink', 'Longest-lasting tube', `from ${TT.shortDate(s.longestTube.start)}${s.longestTube.open ? (g ? ', the last one' : ', still going') : ''}`, TT.dur(s.longestTube.end - s.longestTube.start, { short: true })]);
     if (s.avgTubeLife) rec.push(['✨', 'pink', 'Average tube lifespan', `${s.tubes.filter(t => !t.open).length} finished tubes`, TT.dur(s.avgTubeLife, { short: true })]);
     if (s.avgRedrops != null) rec.push(['🔁', 'lilac', 'Re-drops per tube', 'on average', s.avgRedrops.toFixed(1)]);
     if (s.mostRedrops && s.mostRedrops.redrops) rec.push(['🌀', 'lilac', 'Most re-drops on one tube', `from ${TT.shortDate(s.mostRedrops.start)}`, s.mostRedrops.redrops]);
-    if (s.bestCleanDays) rec.push(['🌙', 'sun', 'Most days in a row with no drop', s.cleanDays ? `current run: ${s.cleanDays}` : 'counts whole calendar days', `${s.bestCleanDays}d`]);
+    if (s.bestCleanDays) rec.push(['🌙', 'sun', 'Most days in a row with no drop', s.cleanDays && !g ? `current run: ${s.cleanDays}` : 'counts whole calendar days', `${s.bestCleanDays}d`]);
     if (s.busiestDay && s.busiestDay.n > 1) rec.push(['😮‍💨', '', 'Busiest day', s.busiestDay.day.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }), `${s.busiestDay.n} drops`]);
     if (s.shortestGap) rec.push(['⚡', '', 'Quickest re-drop', span(s.shortestGap), TT.dur(s.shortestGap.ms, { short: true })]);
     if (s.avgLength != null) rec.push(['📏', '', 'Average length inserted', `range ${TT.cm(s.lengthRange[0])}–${TT.cm(s.lengthRange[1])}`, TT.cm(Math.round(s.avgLength * 10) / 10)]);
@@ -186,7 +195,7 @@
       const pull7 = pulls.filter(e => now - e.at < 7 * TT.DAY).length;
       h += `<h2 class="sec">Why</h2><section class="card">` + why.map(([k, n]) => `<div class="why"><span class="why-k">${TT.REASONS[k][0]} ${esc(TT.reasonName(k))}</span><span class="why-n">${n} · ${Math.round(n / tagged * 100)}%</span>
         <div class="why-bar"><div style="width:${n / why[0][1] * 100}%"></div></div></div>`).join('') +
-        (pulls.length ? `<p class="why-foot">Tara pulled it out ${pull7} time${pull7 === 1 ? '' : 's'} in the last 7 days${pulls.length ? ` · last time ${esc(TT.dayName(pulls[pulls.length - 1].at).toLowerCase())}` : ''}</p>` : '') +
+        (pulls.length && !g ? `<p class="why-foot">Tara pulled it out ${pull7} time${pull7 === 1 ? '' : 's'} in the last 7 days${pulls.length ? ` · last time ${esc(TT.dayName(pulls[pulls.length - 1].at).toLowerCase())}` : ''}</p>` : '') +
         (tagged < evs.length ? `<p class="why-foot">${evs.length - tagged} older entr${evs.length - tagged === 1 ? 'y has' : 'ies have'} no reason. Tap one below to add it.</p>` : '') + '</section>';
     }
 
@@ -267,6 +276,8 @@
     } catch (err) { TT.toast(err.message, { err: true }); }
   };
 
+  TT.menu({ base: '../', here: 'stats' });
+  if (TT.grad()) $('homeBtn').innerHTML = 'Home';
   if (evs.length) render();
   TT.events().then(e => { evs = e; render(); }).catch(err => { $('loadErr').textContent = "Couldn't load: " + err.message; $('loadErr').hidden = false; });
   setInterval(() => { if (!editing && evs.length) render(); }, 60e3);

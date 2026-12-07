@@ -3,6 +3,10 @@ const TT = (() => {
   const API = 'https://music-grid-io-42616e204fd3.herokuapp.com/tt';
   const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.8c.5 0 .9.3 1.1.8l2.4 5.6 6 .6c.5 0 1 .4 1.1.9.2.5 0 1-.4 1.3l-4.6 4 1.4 5.9c.1.5-.1 1-.5 1.3-.4.3-.9.3-1.4.1L12 19.2l-5.1 3.1c-.4.3-1 .2-1.4-.1-.4-.3-.6-.8-.5-1.3l1.4-5.9-4.6-4c-.4-.3-.5-.8-.4-1.3.2-.5.6-.9 1.1-.9l6-.6 2.4-5.6c.2-.5.6-.8 1.1-.8z"/></svg>';
 
+  // Who this is for, and what the big finish is called. Change them here and every page follows.
+  const KID = 'Tara', PARENTS = ['Erin', 'Steven'];
+  const OP = 'Operation Tube-Free';
+
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch {} },
@@ -43,13 +47,17 @@ const TT = (() => {
     return gatePromise;
   }
 
-  async function api(path, { method = 'GET', body } = {}) {
-    if (!key) await askKey();
+  // quiet: never put the passcode screen up (for saves that happen in the middle of the celebration).
+  async function api(path, { method = 'GET', body, quiet = false } = {}) {
+    if (!key) { if (quiet) throw new Error('No passcode yet'); await askKey(); }
     const r = await fetch(API + path, {
       method, body: body ? JSON.stringify(body) : undefined,
       headers: { 'content-type': 'application/json', 'x-tt-key': key },
     });
-    if (r.status === 401) { store.del('tt.key'); key = null; await askKey(true); return api(path, { method, body }); }
+    if (r.status === 401) {
+      if (quiet) throw new Error('Wrong passcode');
+      store.del('tt.key'); key = null; await askKey(true); return api(path, { method, body });
+    }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
     return j;
@@ -59,9 +67,39 @@ const TT = (() => {
   const cached = () => { try { return (JSON.parse(store.get('tt.events')) || []).map(parse); } catch { return []; } };
   const remember = evs => store.set('tt.events', JSON.stringify(evs));
   async function events() {
-    const { events } = await api('/events');
-    remember(events);
-    return events.map(parse).sort((a, b) => a.at - b.at || a.id - b.id);
+    const j = await api('/events');
+    remember(j.events);
+    if (j.graduation !== undefined) syncGrad(j.graduation);
+    return j.events.map(parse).sort((a, b) => a.at - b.at || a.id - b.id);
+  }
+
+  // ----- graduation: the moment she was done with tubes for good -----
+  // The server keeps it so every phone agrees. A press that couldn't be saved (no signal) waits in
+  // tt.gradPending and is sent again the next time any page loads the log.
+  function grad() {
+    const v = store.get('tt.gradPending') || store.get('tt.grad');
+    const d = v ? new Date(v) : null;
+    return d && !isNaN(d) ? d : null;
+  }
+  const gradSaved = () => !store.get('tt.gradPending');
+  function syncGrad(g) {
+    if (g && g.at) { store.set('tt.grad', g.at); store.del('tt.gradPending'); return; }
+    store.del('tt.grad');
+    const waiting = store.get('tt.gradPending');
+    if (waiting) graduate(new Date(waiting)).catch(() => {});
+  }
+  async function graduate(at) {
+    store.set('tt.gradPending', at.toISOString());
+    const j = await api('/graduation', { method: 'POST', body: { at: at.toISOString() }, quiet: true });
+    store.set('tt.grad', j.graduation.at); store.del('tt.gradPending');
+    return new Date(j.graduation.at);
+  }
+  async function ungraduate() {
+    // A press that never reached the server only needs forgetting here; anything else must clear on the server too.
+    const onlyHere = !store.get('tt.grad') && !!store.get('tt.gradPending');
+    store.del('tt.gradPending');
+    try { await api('/graduation', { method: 'DELETE' }); } catch (e) { if (!onlyHere) throw e; }
+    store.del('tt.grad');
   }
 
   // ----- formatting -----
@@ -78,6 +116,14 @@ const TT = (() => {
     const d = Math.floor(ms / DAY), h = Math.floor(ms % DAY / HOUR), m = Math.floor(ms % HOUR / MIN);
     return d ? [[d, 'd'], [h, 'h'], [m, 'm']] : h ? [[h, 'h'], [m, 'm']] : [[m, 'm']];
   }
+  // With seconds, for the tube-free counter: 12d 04h 22m 07s (4m 07s in the first hour)
+  function tickParts(ms) {
+    ms = Math.max(0, ms);
+    const d = Math.floor(ms / DAY), h = Math.floor(ms % DAY / HOUR), m = Math.floor(ms % HOUR / MIN), s = Math.floor(ms % MIN / 1000);
+    return d ? [[d, 'd'], [h, 'h'], [m, 'm'], [s, 's']] : h ? [[h, 'h'], [m, 'm'], [s, 's']] : [[m, 'm'], [s, 's']];
+  }
+  const tickHTML = ms => tickParts(ms).map(([n, u], i) => `<span>${i ? pad(n) : n}<small>${u}</small></span>`).join('');
+  const longDate = d => d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   const dayStart = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   const time = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   function dayName(d, now = new Date()) {
@@ -116,6 +162,59 @@ const TT = (() => {
     const spots = [[6, 8], [88, 5], [72, 18], [14, 30], [94, 38], [4, 62], [90, 72], [22, 88], [64, 92], [48, 3]];
     s.innerHTML = spots.map(([x, y], i) => `<i style="left:${x}%;top:${y}%;--s:${8 + (i * 7) % 12}px;--d:${3 + (i % 4)}s">✦</i>`).join('');
     document.body.prepend(s);
+  }
+
+  // ----- menu -----
+  // A sheet that slides up from the header's menu button. base is '' on the main page and '../' below it.
+  function menu({ base = '', here = '' } = {}) {
+    const host = document.querySelector('.top-btns') || document.querySelector('.top');
+    if (!host) return;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'menu-btn'; btn.setAttribute('aria-label', 'Menu'); btn.setAttribute('aria-haspopup', 'dialog');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
+    host.appendChild(btn);
+
+    let bg = null, sheet = null;
+    const close = () => { if (!sheet) return; sheet.classList.remove('open'); bg.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); };
+    function rows() {
+      const g = grad(), n = cached().length, muted = store.get('tt.mute') === '1';
+      const row = (id, icon, title, sub, href, extra = '') =>
+        `<a class="menu-row${here === id ? ' here' : ''}${extra}" href="${base}${href}"><i>${icon}</i><span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></a>`;
+      return `<div class="grab"></div>
+        ${row('log', '📝', 'Home', g ? 'The tube-free counter' : 'Log a tube', './')}
+        ${row('stats', '📊', 'Stats & records', '', 'stats/')}
+        ${row('trophies', '🏆', 'Trophy cabinet', n ? `${n} award${n === 1 ? '' : 's'} so far` : 'One award for every tube', 'trophies/')}
+        <a class="menu-row op${g ? ' done' : ''}${here === 'op' ? ' here' : ''}" href="${base}tubefree/"><i>${g ? '💫' : '🚀'}</i>
+          <span><b>${esc(OP)}</b><small>${g ? `Complete. Tube-free for ${esc(dur(Date.now() - g, { short: true }))}.` : `Break glass when ${esc(KID)} is done with tubes. Forever.`}</small></span>
+          <em>${g ? 'DONE' : 'SEALED'}</em></a>
+        <button class="menu-row snd" type="button"><i>${muted ? '🔇' : '🔊'}</i><span><b>Award sounds</b><small>${muted ? 'Off' : 'On'}</small></span></button>`;
+    }
+    btn.onclick = () => {
+      if (!sheet) {
+        bg = document.createElement('div'); bg.className = 'menu-bg'; bg.onclick = close;
+        sheet = document.createElement('nav'); sheet.className = 'menu'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Menu');
+        sheet.addEventListener('click', e => {
+          const snd = e.target.closest('.snd');
+          if (snd) { store.set('tt.mute', store.get('tt.mute') === '1' ? '0' : '1'); sheet.innerHTML = rows(); return; }
+          if (e.target.closest('.here')) { e.preventDefault(); close(); }
+        });
+        document.body.append(bg, sheet);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+      }
+      sheet.innerHTML = rows();
+      // Let the sheet land in the page before sliding it up.
+      requestAnimationFrame(() => requestAnimationFrame(() => { sheet.classList.add('open'); bg.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }));
+    };
+    fitHeader();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHeader);
+    window.addEventListener('resize', fitHeader);
+  }
+  // On narrow phones the header drops its optional buttons (they are all in the menu) instead of overflowing.
+  function fitHeader() {
+    const top = document.querySelector('.top');
+    if (!top) return;
+    top.classList.remove('tight');
+    if (top.scrollWidth > top.clientWidth + 1) top.classList.add('tight');
   }
 
   // ----- stats -----
@@ -176,5 +275,5 @@ const TT = (() => {
     return out;
   }
 
-  return { REASONS, reasonName, api, events, cached, remember, parse, askKey, stats, dur, durParts, dayStart, dayName, time, when, shortDate, toInput, sideName, kindName, cm, esc, toast, sky, STAR, MIN, HOUR, DAY, store };
+  return { KID, PARENTS, OP, grad, gradSaved, graduate, ungraduate, menu, tickParts, tickHTML, longDate, REASONS, reasonName, api, events, cached, remember, parse, askKey, stats, dur, durParts, dayStart, dayName, time, when, shortDate, toInput, sideName, kindName, cm, esc, toast, sky, STAR, MIN, HOUR, DAY, store };
 })();

@@ -14,7 +14,6 @@
 <link rel="stylesheet" href="../tt.css">
 <style>
   .wrap { padding-bottom: 60px; }
-  .top-btns { display: flex; gap: 8px; }
   .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
   .summary .card { margin: 0; padding: 12px; text-align: center; }
   .summary b { display: block; font: 600 26px/1 var(--display); }
@@ -53,7 +52,30 @@
   .feed .d b { display: block; color: var(--c2); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
   .more { display: block; margin: 6px auto 0; }
   .empty { text-align: center; padding: 40px 10px; color: var(--muted); font-weight: 700; }
-  .snd { border: 0; }
+  /* The final trophy: sealed until Operation Tube-Free, gold after. */
+  .ult {
+    position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; text-decoration: none; color: #fff;
+    border-radius: 24px; padding: 14px 14px 14px 12px; margin-bottom: 14px;
+    background:
+      radial-gradient(1.6px 1.6px at 16% 24%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 40% 80%, #ffe08a 50%, transparent 52%),
+      radial-gradient(1.4px 1.4px at 66% 18%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 88% 66%, #cdbbff 50%, transparent 52%),
+      radial-gradient(120% 160% at 0% 0%, #4d318c 0%, #261b4d 55%, #150f2b 100%);
+    box-shadow: inset 0 0 0 1.5px rgba(255, 209, 102, .5), 0 8px 22px rgba(40, 15, 70, .3);
+  }
+  .ult .um { width: 64px; height: 64px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 30px; background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .22); }
+  .ult .ut { flex: 1; min-width: 0; }
+  .ult small { display: block; font: 800 10.5px/1 var(--body); letter-spacing: .16em; color: #ffd166; }
+  .ult b { display: block; font: 600 22px/1.15 var(--display); margin: 5px 0 3px; }
+  .ult em { display: block; font: 600 13px/1.25 var(--body); font-style: normal; color: #d9cbee; }
+  .ult .ua { font: 600 26px/1 var(--display); color: #ffd166; }
+  .ult.got { box-shadow: inset 0 0 0 2.5px #ffd166, 0 8px 26px rgba(255, 180, 80, .35); }
+  .ult.got .um { font-size: 36px; background: radial-gradient(circle at 35% 30%, #fff, #ffe9b0 55%, #ffd166); box-shadow: 0 0 0 3px rgba(255, 255, 255, .5), 0 0 24px rgba(255, 209, 102, .7); }
+  .feed li a.feed-grad { display: flex; align-items: center; gap: 12px; text-decoration: none; color: #fff; border-radius: 16px; padding: 12px; margin-bottom: 8px;
+    background: radial-gradient(120% 160% at 0% 0%, #4d318c 0%, #261b4d 55%, #150f2b 100%); box-shadow: inset 0 0 0 1.5px rgba(255, 209, 102, .55); }
+  .feed-grad .ic { background: radial-gradient(circle at 35% 30%, #fff, #ffe9b0 55%, #ffd166); }
+  .feed-grad .t small { color: #d9cbee; }
+  .feed-grad .d { color: #d9cbee; }
+  .feed-grad .d b { color: #ffd166; }
   .peek { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(40,15,45,.4); padding: 24px; }
   .peek > div { background: var(--surface); border-radius: 24px; padding: 22px; text-align: center; max-width: 300px; box-shadow: var(--shadow); }
   .peek .m { font-size: 44px; filter: grayscale(1); opacity: .5; }
@@ -66,11 +88,10 @@
   <header class="top">
     <a class="brand" href="../">
       <span id="brandStar"></span>
-      <div><span style="font:600 28px/1 var(--display)">Tara<b style="color:var(--blush);font-weight:600">Tube</b></span><small>trophy cabinet</small></div>
+      <div><span class="h1">Tara<b>Tube</b></span><small>trophy cabinet</small></div>
     </a>
     <div class="top-btns">
-      <button class="pill-btn snd" id="snd" type="button" aria-label="Sound"></button>
-      <a class="pill-btn" href="../">
+      <a class="pill-btn" href="../" id="homeBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Log</a>
     </div>
   </header>
@@ -90,17 +111,21 @@
   const vars = r => `--c1:${TTA.RAR[r].c1};--c2:${TTA.RAR[r].c2}`;
   const when = d => d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + TT.time(d);
 
-  const snd = () => { $('snd').textContent = TTA.muted() ? '🔇' : '🔊'; };
-  $('snd').onclick = () => { TT.store.set('tt.mute', TTA.muted() ? '0' : '1'); snd(); };
-  snd();
+  TT.menu({ base: '../', here: 'trophies' });
+  if (TT.grad()) $('homeBtn').innerHTML = 'Home';
 
   function render() {
-    if (!evs.length) { $('main').innerHTML = `<div class="empty">${TT.STAR}<p>No trophies yet.<br>Every tube you log earns one.</p><a class="pill-btn" href="../">Log one</a></div>`; return; }
-    awards = TTA.compute(evs);
+    const g = TT.grad();
+    if (!evs.length && !g) { $('main').innerHTML = `<div class="empty">${TT.STAR}<p>No trophies yet.<br>Every tube you log earns one.</p><a class="pill-btn" href="../">Log one</a></div>`; return; }
+    awards = TTA.compute(evs, g);
     const sh = TTA.shelf(awards);
     const ach = TTA.ACH, stk = TTA.STICKERS;
     const gotA = ach.filter(a => sh.has(a.id)).length, gotS = stk.filter(s => sh.has(s.id)).length;
-    let h = `<section class="summary">
+    const ult = awards.find(a => a.ult);
+    let h = (ult
+      ? `<a class="ult got" href="../tubefree/"><span class="um">${TTA.ULT.icon}</span><span class="ut"><small>THE FINAL TROPHY ✦ MYTHIC</small><b>${esc(TTA.ULT.name)}</b><em>${esc(TT.longDate(ult.at))}. Watch the celebration.</em></span><span class="ua">›</span></a>`
+      : `<a class="ult" href="../tubefree/"><span class="um">🔒</span><span class="ut"><small>THE FINAL TROPHY</small><b>? ? ?</b><em>Sealed until ${esc(TT.OP)}</em></span><span class="ua">›</span></a>`)
+      + `<section class="summary">
       <div class="card"><b>${awards.length}</b><span>awards won</span></div>
       <div class="card"><b>${gotA}<small style="font-size:.5em;color:var(--muted)">/${ach.length}</small></b><span>trophies</span></div>
       <div class="card"><b>${gotS}<small style="font-size:.5em;color:var(--muted)">/${stk.length}</small></b><span>stickers</span></div></section>`;
@@ -122,9 +147,14 @@
       stk.map(s => { const got = sh.get(s.id); return `<button type="button" class="stk${got ? ' got' : ''}" ${got ? `data-id="${s.id}"` : 'disabled aria-label="Not found yet"'} style="${vars(s.rarity)}">${s.icon}${got && got.length > 1 ? `<span class="x">×${got.length}</span>` : ''}</button>`; }).join('') +
       '</div></section>';
 
-    const feed = [...awards].reverse();
+    // Everything Operation Tube-Free unlocked is one line in the log, not eighty.
+    const gradList = awards.filter(a => a.grad);
+    const feed = awards.filter(a => !a.grad).reverse();
     const shown = showAll ? feed : feed.slice(0, 25);
-    h += `<h2 class="sec">Award log <small>${awards.length} total</small></h2><ul class="feed">` + shown.map((a, k) => `<li><button type="button" data-feed="${k}" style="${vars(a.def.rarity)}">
+    h += `<h2 class="sec">Award log <small>${awards.length} total</small></h2><ul class="feed">` +
+      (gradList.length ? `<li><a class="feed-grad" href="../tubefree/"><span class="ic">${TTA.ULT.icon}</span>
+        <span class="t">${esc(TT.OP)}<small>Everything unlocked: ${gradList.length - 1} trophies and stickers, and the final trophy</small></span>
+        <span class="d"><b>Mythic</b>${esc(when(gradList[0].at))}</span></a></li>` : '') + shown.map((a, k) => `<li><button type="button" data-feed="${k}" style="${vars(a.def.rarity)}">
       <span class="ic">${a.def.icon}</span><span class="t">${esc(a.def.name)}<small>${esc(a.detail)}</small></span>
       <span class="d"><b>${TTA.RAR[a.def.rarity].label}</b>${esc(when(a.at))}</span></button></li>`).join('') + '</ul>';
     if (!showAll && feed.length > 25) h += `<button class="pill-btn more" id="more" type="button">Show all ${feed.length}</button>`;

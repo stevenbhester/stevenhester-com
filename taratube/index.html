@@ -106,9 +106,35 @@
   .dock .big-btn.same { background: var(--lilac); box-shadow: 0 4px 0 var(--lilac-deep); }
   .dock .big-btn.same:active { box-shadow: 0 1px 0 var(--lilac-deep); }
   .err-line { color: var(--blush-deep); font-weight: 700; font-size: 14px; text-align: center; margin: 4px 0 12px; }
-  .top-btns { display: flex; gap: 8px; }
-  .trophy-btn { padding: 10px 13px; background: color-mix(in srgb, var(--sun) 40%, var(--surface)); color: var(--ink); font-size: 16px; }
-  .trophy-btn span:empty { display: none; }
+
+  /* After Operation Tube-Free: the log form steps aside for the tube-free counter. */
+  body.grad .log-ui { display: none !important; }
+  .grad-hero {
+    position: relative; overflow: hidden; text-align: center; border-radius: 28px; padding: 26px 16px 24px; margin-bottom: 14px; color: #fff;
+    background:
+      radial-gradient(1.6px 1.6px at 14% 20%, #fff 50%, transparent 52%), radial-gradient(1.3px 1.3px at 82% 14%, #ffe08a 50%, transparent 52%),
+      radial-gradient(1.5px 1.5px at 68% 84%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 24% 76%, #cdbbff 50%, transparent 52%),
+      radial-gradient(1.4px 1.4px at 92% 56%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 6% 48%, #fff 50%, transparent 52%),
+      radial-gradient(130% 120% at 50% 0%, #5a3aa0 0%, #2b1e55 55%, #170f30 100%);
+    box-shadow: 0 14px 34px rgba(60, 30, 110, .3), inset 0 0 0 1.5px rgba(255, 209, 102, .55);
+  }
+  .gh-kicker { font: 800 11px/1.3 var(--body); letter-spacing: .18em; text-transform: uppercase; color: #ffd166; margin: 0 0 14px; }
+  .gh-label { margin: 0 0 8px; font-weight: 700; color: #e4d8f5; }
+  .gh-time {
+    font: 600 clamp(32px, 10.5vw, 48px)/1 var(--display); letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums;
+    background: linear-gradient(90deg, #ff9dbb, #ffd166 50%, #ff9dbb); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .gh-time small { font-size: .45em; font-weight: 500; margin: 0 6px 0 2px; color: #cdbbe6; -webkit-text-fill-color: #cdbbe6; }
+  .gh-since { margin: 12px 0 18px; font-size: 13.5px; font-weight: 700; color: #cdbbe6; }
+  .gh-btn { display: inline-block; text-decoration: none; border-radius: 999px; padding: 13px 22px; font: 600 17px/1 var(--display); color: #2a1430; background: linear-gradient(135deg, #ffd166, #ffb38a); box-shadow: 0 4px 0 #c98a1a; }
+  .gh-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #c98a1a; }
+  .gr-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin-bottom: 14px; }
+  .gr-nums b { display: block; font: 600 26px/1.1 var(--display); }
+  .gr-nums span { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .gr-links { display: flex; gap: 8px; }
+  .gr-links .pill-btn { flex: 1; justify-content: center; }
+  .grad-again { text-align: center; margin: 26px 0 0; }
+  .grad-again a { color: var(--muted); font-size: 13.5px; font-weight: 700; }
   @media (max-width: 360px) { .timer .big { font-size: 25px; } .when-time { font-size: 34px; } }
 </style>
 </head>
@@ -120,19 +146,33 @@
       <div><h1>Tara<b>Tube</b></h1><small>for our little star</small></div>
     </a>
     <div class="top-btns">
-    <a class="pill-btn trophy-btn" href="trophies/" aria-label="Trophy cabinet">🏆<span id="awCount"></span></a>
+    <a class="pill-btn gold opt" href="trophies/" aria-label="Trophy cabinet">🏆</a>
     <a class="pill-btn" href="stats/">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Stats</a>
     </div>
   </header>
 
-  <section class="timers" aria-live="polite">
+  <section class="grad-hero" id="gradHero" hidden>
+    <p class="gh-kicker">✦ <span id="ghOp"></span>: complete ✦</p>
+    <p class="gh-label"><span id="ghKid"></span> has been tube-free for</p>
+    <div class="gh-time" id="ghTime"></div>
+    <p class="gh-since" id="ghSince"></p>
+    <a class="gh-btn" href="tubefree/">▶ Watch the celebration</a>
+  </section>
+  <section class="card" id="gradRecap" hidden>
+    <p class="label">The whole adventure</p>
+    <div class="gr-nums" id="grNums"></div>
+    <div class="gr-links"><a class="pill-btn" href="stats/">Stats &amp; records</a><a class="pill-btn gold" href="trophies/">🏆 Trophies</a></div>
+  </section>
+  <p class="grad-again" id="gradAgain" hidden><a href="tubefree/#again">Need a tube again?</a></p>
+
+  <section class="timers log-ui" aria-live="polite">
     <div class="card timer new"><p class="label">Since new tube</p><div class="big" id="tNew"><span class="empty-big">—</span></div><div class="sub" id="sNew">&nbsp;</div></div>
     <div class="card timer drop"><p class="label">Since last drop</p><div class="big" id="tDrop"><span class="empty-big">—</span></div><div class="sub" id="sDrop">&nbsp;</div></div>
   </section>
   <p class="err-line" id="loadErr" hidden></p>
 
-  <section class="card">
+  <section class="card log-ui">
     <div class="when">
       <label class="when-btn" id="whenBtn">
         <input type="datetime-local" id="picker" aria-label="Pick a date and time">
@@ -153,7 +193,7 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card log-ui">
     <p class="label">Which tube?</p>
     <div class="kinds">
       <button type="button" class="kind new" data-kind="new" aria-pressed="false">
@@ -165,7 +205,7 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card log-ui">
     <p class="label">Why?</p>
     <div class="reasons" role="group" aria-label="Reason">
       <button type="button" data-reason="pulled" aria-pressed="false"><i>🙈</i>Tara pulled it out</button>
@@ -176,7 +216,7 @@
     <input type="text" id="note" class="note-in" maxlength="500" placeholder="What happened? (optional)" hidden>
   </section>
 
-  <section class="card">
+  <section class="card log-ui">
     <div class="row2"><p class="label">Side</p><span class="hint" id="sideHint"></span></div>
     <div class="seg" role="group" aria-label="Side">
       <button type="button" data-side="L" aria-pressed="false">Left</button>
@@ -184,7 +224,7 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card log-ui">
     <div class="row2"><p class="label">Inserted to <span style="text-transform:none;letter-spacing:0">(optional)</span></p><span class="hint" id="lenHint"></span></div>
     <div class="row2" style="align-items:center">
       <span class="len-val blank" id="lenVal">Not set</span>
@@ -197,13 +237,13 @@
     </div>
   </section>
 
-  <section class="card" id="recentCard" hidden>
+  <section class="card log-ui" id="recentCard" hidden>
     <p class="label">Lately</p>
     <ul class="recent" id="recent"></ul>
   </section>
 </div>
 
-<div class="dock"><button class="big-btn" id="logBtn" type="button" disabled>Pick new or same</button></div>
+<div class="dock log-ui"><button class="big-btn" id="logBtn" type="button" disabled>Pick new or same</button></div>
 
 <script src="tt.js"></script>
 <script src="tt-awards.js"></script>
@@ -347,8 +387,24 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  function renderAwCount() { $('awCount').textContent = evs.length ? ' ' + evs.length : ''; }
-  function renderAll() { renderAwCount(); renderTimers(); renderWhen(); renderChoices(); renderLen(); }
+  // ----- after Operation Tube-Free -----
+  let grad = TT.grad();
+  function renderGrad() {
+    grad = TT.grad();
+    document.body.classList.toggle('grad', !!grad);
+    $('gradHero').hidden = $('gradRecap').hidden = $('gradAgain').hidden = !grad;
+    if (!grad) return;
+    $('ghOp').textContent = TT.OP; $('ghKid').textContent = TT.KID;
+    $('ghTime').innerHTML = TT.tickHTML(Date.now() - grad);
+    $('ghSince').textContent = `since ${TT.longDate(grad)}, ${TT.time(grad)}` + (TT.gradSaved() ? '' : ' · saved on this phone, waiting to sync');
+    const days = evs.length ? Math.max(1, Math.ceil((grad - evs[0].at) / TT.DAY)) : 0;
+    const awards = TTA.compute(evs, grad).length;
+    const cell = (n, what) => `<div><b>${n}</b><span>${what}</span></div>`;
+    $('grNums').innerHTML = cell(evs.length, evs.length === 1 ? 'tube' : 'tubes') + cell(days, days === 1 ? 'day' : 'days') + cell(awards, 'awards');
+  }
+  setInterval(() => { if (grad) $('ghTime').innerHTML = TT.tickHTML(Date.now() - grad); }, 1000);
+
+  function renderAll() { renderGrad(); renderTimers(); renderWhen(); renderChoices(); renderLen(); }
 
   function defaults() {
     const last = evs[evs.length - 1];
@@ -367,6 +423,7 @@
     }
   }
 
+  TT.menu({ base: '', here: 'log' });
   defaults(); renderAll();
   load();
   setInterval(() => { renderTimers(); renderWhen(); }, 15e3);

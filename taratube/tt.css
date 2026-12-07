@@ -43,6 +43,26 @@
     color-scheme: dark;
   }
 }
+/* Pages that are always night, whatever the phone is set to (Operation Tube-Free). */
+:root[data-theme="dark"] {
+  --bg: #1a1430;
+  --surface: #251d42;
+  --surface-2: #2e2452;
+  --ink: #fbeef6;
+  --muted: #b8a6cc;
+  --line: #3a2f62;
+  --blush: #ff8fb1;
+  --blush-deep: #ffa9c3;
+  --blush-soft: #4a2c55;
+  --lilac: #b6a0ff;
+  --lilac-deep: #c9b8ff;
+  --lilac-soft: #352a63;
+  --peach: #ffbf9c;
+  --sun: #ffe08a;
+  --on-accent: #2a1430;
+  --shadow: 0 6px 24px rgba(0, 0, 0, .35);
+  color-scheme: dark;
+}
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -68,11 +88,23 @@ button { cursor: pointer; touch-action: manipulation; }
 
 .wrap { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; padding: 14px 16px 140px; }
 
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px 14px; }
-.brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; }
-.brand h1, .brand .h1 { font: 600 28px/1 var(--display); margin: 0; letter-spacing: -.01em; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 2px 14px; }
+.brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; flex: none; }
+.top-btns { display: flex; align-items: center; gap: 5px; flex: none; }
+.top .pill-btn { padding: 10px 12px; }
+.top .pill-btn.gold { background: color-mix(in srgb, var(--sun) 40%, var(--surface)); color: var(--ink); font-size: 16px; }
+/* No room (narrow phone)? The optional buttons go; everything is in the menu anyway. */
+.top.tight .opt { display: none; }
+.top.tight .brand { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.menu-btn {
+  width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
+}
+.menu-btn svg { width: 20px; height: 20px; }
+.menu-btn:active { transform: scale(.94); }
+.brand h1, .brand .h1 { display: block; font: 600 26px/1 var(--display); margin: 0; letter-spacing: -.01em; }
 .brand h1 b, .brand .h1 b { color: var(--blush); font-weight: 600; }
-.brand .star { width: 30px; height: 30px; color: var(--sun); filter: drop-shadow(0 2px 0 var(--blush-soft)); }
+.brand .star { width: 28px; height: 28px; color: var(--sun); filter: drop-shadow(0 2px 0 var(--blush-soft)); }
 .brand small { display: block; font: 600 12px/1.2 var(--body); color: var(--muted); margin-top: 3px; }
 .pill-btn {
   display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px;
@@ -125,3 +157,48 @@ button { cursor: pointer; touch-action: manipulation; }
 .kind-pill { display: inline-block; border-radius: 999px; padding: 3px 9px; font: 700 12px/1.3 var(--body); }
 .kind-pill.new { background: var(--blush-soft); color: var(--blush-deep); }
 .kind-pill.same { background: var(--lilac-soft); color: var(--lilac-deep); }
+
+/* Menu sheet */
+.menu-bg { position: fixed; inset: 0; z-index: 40; background: rgba(40, 15, 45, .42); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.menu-bg.open { opacity: 1; pointer-events: auto; }
+.menu {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-width: 520px; margin: 0 auto;
+  background: var(--surface); border-radius: 28px 28px 0 0; padding: 10px 14px calc(14px + env(safe-area-inset-bottom));
+  transform: translateY(105%); transition: transform .28s cubic-bezier(.2, .9, .3, 1), visibility 0s .28s; visibility: hidden;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, .18);
+}
+.menu.open { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.2, .9, .3, 1); }
+.menu .grab { width: 44px; height: 5px; border-radius: 9px; background: var(--line); margin: 0 auto 8px; }
+.menu-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 10px;
+  border: 0; background: none; border-radius: 18px; text-decoration: none; color: var(--ink); text-align: left;
+}
+.menu-row i { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 14px; background: var(--surface-2); font-style: normal; font-size: 22px; }
+.menu-row span { flex: 1; min-width: 0; }
+.menu-row b { display: block; font: 600 18px/1.15 var(--display); }
+.menu-row small { display: block; font: 600 13px/1.25 var(--body); color: var(--muted); margin-top: 2px; }
+.menu-row.here, .menu-row:active { background: var(--surface-2); }
+.menu-row.here i { background: var(--surface); }
+/* The finale gets its own sealed, starlit row. */
+.menu-row.op {
+  position: relative; overflow: hidden; margin: 6px 0; padding: 14px 12px; color: #fff;
+  background:
+    radial-gradient(1.6px 1.6px at 12% 22%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 31% 78%, #ffe08a 50%, transparent 52%),
+    radial-gradient(1.4px 1.4px at 58% 16%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 74% 70%, #cdbbff 50%, transparent 52%),
+    radial-gradient(1.6px 1.6px at 90% 30%, #fff 50%, transparent 52%), radial-gradient(1px 1px at 46% 52%, #fff 50%, transparent 52%),
+    radial-gradient(120% 160% at 0% 0%, #4d318c 0%, #261b4d 55%, #150f2b 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 209, 102, .6), 0 6px 18px rgba(40, 15, 70, .35);
+}
+.menu-row.op::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, .22) 48%, transparent 58%);
+  transform: translateX(-100%); animation: opShine 3.8s ease-in-out infinite;
+}
+@keyframes opShine { 0%, 55% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+.menu-row.op i { background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.menu-row.op b { color: #ffd166; }
+.menu-row.op small { color: #d9cbee; }
+.menu-row.op em { position: relative; z-index: 1; flex: none; font: 800 10px/1 var(--body); font-style: normal; letter-spacing: .16em; color: #2a1430; background: #ffd166; padding: 6px 8px; border-radius: 8px; }
+.menu-row.op.done em { background: #7fe0c2; }
+.menu-row.op.here { box-shadow: inset 0 0 0 2.5px #ffd166, 0 6px 18px rgba(40, 15, 70, .35); }
+@media (prefers-reduced-motion: reduce) { .menu-row.op::after { animation: none; } .menu, .menu.open { transition: none; } }
