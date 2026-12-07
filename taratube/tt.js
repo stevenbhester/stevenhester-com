@@ -63,7 +63,8 @@ const TT = (() => {
     return j;
   }
 
-  const parse = e => ({ ...e, at: new Date(e.at) });
+  // reason arrives as "pulled,aged"; reasons is the same thing as a list
+  const parse = e => ({ ...e, at: new Date(e.at), reasons: e.reason ? String(e.reason).split(',') : [] });
   const cached = () => { try { return (JSON.parse(store.get('tt.events')) || []).map(parse); } catch { return []; } };
   const remember = evs => store.set('tt.events', JSON.stringify(evs));
   async function events() {
@@ -141,6 +142,8 @@ const TT = (() => {
   const kindName = k => (k === 'new' ? 'New tube' : 'Same tube');
   const REASONS = { pulled: ['🙈', 'Tara pulled it out'], tape: ['🩹', 'Replacing tape'], aged: ['⏳', 'Tube aged out'], other: ['💭', 'Other'] };
   const reasonName = r => (REASONS[r] ? REASONS[r][1] : '');
+  // "🙈 Tara pulled it out + ⏳ Tube aged out"
+  const reasonText = e => (e.reasons || []).filter(r => REASONS[r]).map(r => `${REASONS[r][0]} ${REASONS[r][1]}`).join(' + ');
   const cm = v => (v == null ? '' : `${String(v).replace(/\.0$/, '')} cm`);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -275,5 +278,5 @@ const TT = (() => {
     return out;
   }
 
-  return { KID, PARENTS, OP, grad, gradSaved, graduate, ungraduate, menu, tickParts, tickHTML, longDate, REASONS, reasonName, api, events, cached, remember, parse, askKey, stats, dur, durParts, dayStart, dayName, time, when, shortDate, toInput, sideName, kindName, cm, esc, toast, sky, STAR, MIN, HOUR, DAY, store };
+  return { KID, PARENTS, OP, grad, gradSaved, graduate, ungraduate, menu, tickParts, tickHTML, longDate, REASONS, reasonName, reasonText, api, events, cached, remember, parse, askKey, stats, dur, durParts, dayStart, dayName, time, when, shortDate, toInput, sideName, kindName, cm, esc, toast, sky, STAR, MIN, HOUR, DAY, store };
 })();

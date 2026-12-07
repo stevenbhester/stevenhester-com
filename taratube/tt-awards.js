@@ -105,14 +105,14 @@ const TTA = (() => {
       check: c => (c.age >= 100 * DAY ? '100 days of TaraTube' : null) },
 
     { id: 'houdini', name: 'Little Houdini', icon: '🙈', rarity: 'uncommon', once: true, hint: 'Log a time Tara pulled it out',
-      check: c => (c.e.reason === 'pulled' ? 'First great escape on record' : null) },
+      check: c => (c.why('pulled') ? 'First great escape on record' : null) },
     count('pulls', 10, 'escape10', 'Escape Artist', '🪄', 'rare', 'pull-outs'),
     count('pulls', 25, 'escape25', 'Master Escapist', '🎪', 'epic', 'pull-outs'),
     { id: 'tape', name: 'Fresh Tape', icon: '🩹', rarity: 'common', once: true, hint: 'Log a tape change',
-      check: c => (c.e.reason === 'tape' ? 'First re-tape logged' : null) },
+      check: c => (c.why('tape') ? 'First re-tape logged' : null) },
     count('tapes', 10, 'tape10', 'Tape Master', '🎀', 'rare', 'tape changes'),
     { id: 'retire', name: 'Retirement Party', icon: '🥳', rarity: 'uncommon', once: true, hint: 'Log a tube that aged out',
-      check: c => (c.e.reason === 'aged' ? 'A tube made it all the way to retirement' : null) },
+      check: c => (c.why('aged') ? 'A tube made it all the way to retirement' : null) },
     count('aged', 5, 'retire5', 'Full Term', '🎓', 'epic', 'tubes that aged out'),
     { id: 'handsoff', name: 'Hands Off', icon: '🧤', rarity: 'epic', hint: 'Longest stretch without Tara pulling it out',
       check: c => (c.pullGap != null && c.pullGaps >= 3 && c.pullGap > c.maxPullGap ? `${D(c.pullGap)} without a pull-out, a new record` : null) },
@@ -182,10 +182,13 @@ const TTA = (() => {
       const prev = evs[i - 1];
       Object.assign(c, { e, i, prev, at: e.at, mins: hm(e.at), age: e.at - evs[0].at });
       c.total++; e.kind === 'new' ? c.news++ : c.sames++;
-      if (e.reason === 'pulled') c.pulls++;
-      if (e.reason === 'tape') c.tapes++;
-      if (e.reason === 'aged') c.aged++;
-      c.pullGap = e.reason === 'pulled' && lastPull ? e.at - lastPull : null;
+      // an entry can have several reasons at once ("pulled,aged"), and each one counts
+      const why = String(e.reason || '').split(',');
+      c.why = k => why.includes(k);
+      if (c.why('pulled')) c.pulls++;
+      if (c.why('tape')) c.tapes++;
+      if (c.why('aged')) c.aged++;
+      c.pullGap = c.why('pulled') && lastPull ? e.at - lastPull : null;
       if (c.mins >= 1320 || c.mins < 300) c.nights++;
       c.gap = prev ? e.at - prev.at : null;
       const dk = dayKey(e.at);
@@ -231,7 +234,7 @@ const TTA = (() => {
       if (c.tubeLife != null) { c.maxLife = Math.max(c.maxLife, c.tubeLife); c.lives++; }
       if (e.kind === 'new') tubeStart = e.at;
       if (c.pullGap != null) { c.maxPullGap = Math.max(c.maxPullGap, c.pullGap); c.pullGaps++; }
-      if (e.reason === 'pulled') lastPull = e.at;
+      if (c.why('pulled')) lastPull = e.at;
       if (c.endedRun) c.bestRun[c.endedRun.side] = Math.max(c.bestRun[c.endedRun.side], c.endedRun.ms);
       if (!run || run.side !== e.side) run = { side: e.side, start: e.at };
       if (lastDay !== dk) { c.bestStreak = Math.max(c.bestStreak, c.streak); lastDay = dk; }
@@ -436,7 +439,8 @@ const TTA = (() => {
   function shareText(aw) {
     const e = aw.ev, r = RAR[aw.def.rarity];
     if (aw.ult) return `${TT.KID} is done with NG tubes. For good.\n${aw.def.icon} ${aw.def.name}: the final trophy. ${'★'.repeat(r.stars)} ${r.label}\n✦ TaraTube`;
-    const why = e && { pulled: 'after she yanked the old one out 🙈', tape: 'for a fresh tape job 🩹', aged: 'because the old one retired 🥳' }[e.reason];
+    const whys = { pulled: 'after she yanked the old one out 🙈', tape: 'for a fresh tape job 🩹', aged: 'because the old one retired 🥳' };
+    const why = e && String(e.reason || '').split(',').map(k => whys[k]).filter(Boolean).join(' and ');
     const what = e ? (e.kind === 'new' ? 'a brand-new NG tube' : 'her NG tube re-dropped') : null;
     const lines = [
       what ? `Tara got ${what}${e ? ` (${TT.sideName(e.side).toLowerCase()} side)` : ''}${why ? ' ' + why : ''}, ${TT.dayName(aw.at).toLowerCase()} at ${TT.time(aw.at)}.` : null,

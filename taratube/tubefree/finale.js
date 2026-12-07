@@ -702,7 +702,7 @@
   // ---- what the log says, for the words on screen ----
   function summary(at) {
     const s = TT.stats(evs, at);
-    const by = k => evs.filter(e => e.reason === k).length;
+    const by = k => evs.filter(e => String(e.reason || '').split(',').includes(k)).length;
     const nights = evs.filter(e => { const m = e.at.getHours() * 60 + e.at.getMinutes(); return m >= 1320 || m < 300; }).length;
     return {
       total: s.total, news: s.news, sames: s.sames, nights, pulls: by('pulled'), tapes: by('tape'),

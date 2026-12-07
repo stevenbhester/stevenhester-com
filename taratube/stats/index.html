@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito:wght@400..800&display=swap" rel="stylesheet">
 <!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
-<link rel="stylesheet" href="../tt.css?v=20261207">
+<link rel="stylesheet" href="../tt.css?v=20261207b">
 <style>
   .wrap { padding-bottom: 60px; }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
@@ -121,7 +121,7 @@
   <h3>Edit entry</h3>
   <div class="f"><p class="label">When</p><input type="datetime-local" name="at" required></div>
   <div class="f"><p class="label">Tube</p><div class="seg2" data-field="kind"><button type="button" data-v="new">New tube</button><button type="button" data-v="same">Same tube</button></div></div>
-  <div class="f"><p class="label">Why</p><div class="seg2 seg4" data-field="reason"><button type="button" data-v="pulled">🙈 Pulled out</button><button type="button" data-v="tape">🩹 Tape</button><button type="button" data-v="aged">⏳ Aged out</button><button type="button" data-v="other">💭 Other</button></div></div>
+  <div class="f"><p class="label">Why <span style="text-transform:none;letter-spacing:0">(all that apply)</span></p><div class="seg2 seg4" data-field="reason"><button type="button" data-v="pulled">🙈 Pulled out</button><button type="button" data-v="tape">🩹 Tape</button><button type="button" data-v="aged">⏳ Aged out</button><button type="button" data-v="other">💭 Other</button></div></div>
   <div class="f"><p class="label">Side</p><div class="seg2" data-field="side"><button type="button" data-v="L">Left</button><button type="button" data-v="R">Right</button></div></div>
   <div class="f" style="display:grid;grid-template-columns:1fr 1.6fr;gap:10px">
     <div><p class="label">Length (cm)</p><input type="number" name="len" step="0.5" min="0" max="100" inputmode="decimal" placeholder="—"></div>
@@ -130,7 +130,7 @@
   <div class="actions"><button type="button" class="del" id="delBtn">Delete</button><button class="big-btn" type="submit">Save</button></div>
 </form>
 
-<script src="../tt.js?v=20261207"></script>
+<script src="../tt.js?v=20261207b"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -189,10 +189,10 @@
       <div class="split-key"><span>Left · ${s.L} (${lp}%)</span><span>Right · ${s.R} (${100 - lp}%)</span></div></section>`;
 
     // Why: reasons, most common first
-    const why = Object.keys(TT.REASONS).map(k => [k, evs.filter(e => e.reason === k).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
-    const tagged = why.reduce((n, x) => n + x[1], 0);
+    const why = Object.keys(TT.REASONS).map(k => [k, evs.filter(e => e.reasons.includes(k)).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+    const tagged = evs.filter(e => e.reasons.length).length;     // an entry with two reasons counts under both
     if (tagged) {
-      const pulls = evs.filter(e => e.reason === 'pulled');
+      const pulls = evs.filter(e => e.reasons.includes('pulled'));
       const pull7 = pulls.filter(e => now - e.at < 7 * TT.DAY).length;
       h += `<h2 class="sec">Why</h2><section class="card">` + why.map(([k, n]) => `<div class="why"><span class="why-k">${TT.REASONS[k][0]} ${esc(TT.reasonName(k))}</span><span class="why-n">${n} · ${Math.round(n / tagged * 100)}%</span>
         <div class="why-bar"><div style="width:${n / why[0][1] * 100}%"></div></div></div>`).join('') +
@@ -228,7 +228,7 @@
       h += `<li><button type="button" data-id="${e.id}">
         <span class="tm">${esc(TT.time(e.at))}</span>
         <span class="mid"><span class="kind-pill ${e.kind}">${e.kind === 'new' ? 'New tube' : 'Same tube'}</span> ${TT.sideName(e.side)}
-          <small>${[e.reason ? TT.REASONS[e.reason][0] + ' ' + TT.reasonName(e.reason) : '', e.length_cm != null ? TT.cm(e.length_cm) : '', e.note ? esc(e.note) : ''].filter(Boolean).join(' · ') || '&nbsp;'}</small></span>
+          <small>${[esc(TT.reasonText(e)), e.length_cm != null ? TT.cm(e.length_cm) : '', e.note ? esc(e.note) : ''].filter(Boolean).join(' · ') || '&nbsp;'}</small></span>
         <span class="gap">${prev ? `+${TT.dur(e.at - prev.at, { short: true })}` : 'first'}</span></button></li>`;
     });
     h += '</ul>';
@@ -249,11 +249,16 @@
   const sheet = $('sheet'), bg = $('sheetBg');
   let editing = null, pick = {};
   function seg() {
-    sheet.querySelectorAll('.seg2').forEach(g => g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', pick[g.dataset.field] === b.dataset.v)));
+    sheet.querySelectorAll('.seg2').forEach(g => g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Array.isArray(pick[g.dataset.field]) ? pick[g.dataset.field].includes(b.dataset.v) : pick[g.dataset.field] === b.dataset.v)));
   }
-  sheet.querySelectorAll('.seg2 button').forEach(b => b.onclick = () => { pick[b.parentNode.dataset.field] = b.dataset.v; seg(); });
+  sheet.querySelectorAll('.seg2 button').forEach(b => b.onclick = () => {
+    const f = b.parentNode.dataset.field, v = b.dataset.v;
+    if (Array.isArray(pick[f])) pick[f] = pick[f].includes(v) ? pick[f].filter(x => x !== v) : [...pick[f], v];    // reasons: several can be on
+    else pick[f] = v;
+    seg();
+  });
   function openSheet(e) {
-    editing = e; pick = { kind: e.kind, side: e.side, reason: e.reason || null };
+    editing = e; pick = { kind: e.kind, side: e.side, reason: [...e.reasons] };
     sheet.at.value = TT.toInput(e.at); sheet.at.max = TT.toInput(new Date());
     sheet.len.value = e.length_cm ?? ''; sheet.note.value = e.note || '';
     seg(); sheet.classList.add('open'); bg.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
@@ -262,7 +267,7 @@
   bg.onclick = closeSheet;
   sheet.onsubmit = async ev => {
     ev.preventDefault();
-    const body = { at: new Date(sheet.at.value).toISOString(), kind: pick.kind, side: pick.side, reason: pick.reason, length_cm: sheet.len.value === '' ? null : Number(sheet.len.value), note: sheet.note.value.trim() || null };
+    const body = { at: new Date(sheet.at.value).toISOString(), kind: pick.kind, side: pick.side, reason: pick.reason.join(',') || null, length_cm: sheet.len.value === '' ? null : Number(sheet.len.value), note: sheet.note.value.trim() || null };
     try {
       const { event } = await TT.api('/events/' + editing.id, { method: 'PATCH', body });
       evs = evs.map(e => (e.id === event.id ? TT.parse(event) : e)).sort((a, b) => a.at - b.at || a.id - b.id);

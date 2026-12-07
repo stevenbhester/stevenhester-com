@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito:wght@400..800&display=swap" rel="stylesheet">
 <!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
-<link rel="stylesheet" href="tt.css?v=20261207">
+<link rel="stylesheet" href="tt.css?v=20261207b">
 <style>
   .timers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
   .timer { padding: 14px 14px 12px; margin: 0; position: relative; overflow: hidden; }
@@ -207,7 +207,7 @@
   </section>
 
   <section class="card log-ui">
-    <p class="label">Why?</p>
+    <div class="row2"><p class="label">Why?</p><span class="hint">pick all that apply</span></div>
     <div class="reasons" role="group" aria-label="Reason">
       <button type="button" data-reason="pulled" aria-pressed="false"><i>🙈</i>Tara pulled it out</button>
       <button type="button" data-reason="tape" aria-pressed="false"><i>🩹</i>Replacing tape</button>
@@ -246,8 +246,8 @@
 
 <div class="dock log-ui"><button class="big-btn" id="logBtn" type="button" disabled>Pick new or same</button></div>
 
-<script src="tt.js?v=20261207"></script>
-<script src="tt-awards.js?v=20261207"></script>
+<script src="tt.js?v=20261207b"></script>
+<script src="tt-awards.js?v=20261207b"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -255,7 +255,7 @@
   $('brandStar').outerHTML = TT.STAR;
 
   let evs = TT.cached();
-  const st = { at: null, kind: null, side: null, reason: null, len: null, saving: false };
+  const st = { at: null, kind: null, side: null, reasons: [], len: null, saving: false };
 
   // ----- timers -----
   function timerHTML(ms) {
@@ -279,7 +279,7 @@
     $('recentCard').hidden = !last.length;
     $('recent').innerHTML = last.map(e => `<li>
       <span class="kind-pill ${e.kind}">${e.kind === 'new' ? 'New' : 'Same'}</span>
-      <span class="t">${TT.esc(TT.when(e.at))}<small>${TT.sideName(e.side)}${e.reason ? ' · ' + TT.REASONS[e.reason][0] + ' ' + TT.esc(TT.reasonName(e.reason)) : ''}${e.length_cm != null ? ' · ' + TT.cm(e.length_cm) : ''}</small></span>
+      <span class="t">${TT.esc(TT.when(e.at))}<small>${TT.sideName(e.side)}${e.reasons.length ? ' · ' + TT.esc(TT.reasonText(e)) : ''}${e.length_cm != null ? ' · ' + TT.cm(e.length_cm) : ''}</small></span>
       <span class="ago">${TT.dur(Date.now() - e.at, { short: true })} ago</span></li>`).join('');
   }
 
@@ -322,18 +322,18 @@
   function renderChoices() {
     document.querySelectorAll('.kind').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === st.kind));
     document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === st.side));
-    document.querySelectorAll('.reasons button').forEach(b => b.setAttribute('aria-pressed', b.dataset.reason === st.reason));
-    $('note').hidden = st.reason !== 'other';
+    document.querySelectorAll('.reasons button').forEach(b => b.setAttribute('aria-pressed', st.reasons.includes(b.dataset.reason)));
+    $('note').hidden = !st.reasons.includes('other');
     const last = evs[evs.length - 1];
     $('sideHint').textContent = last ? (st.side === last.side ? 'same as last time' : `last time: ${TT.sideName(last.side).toLowerCase()}`) : '';
     const btn = $('logBtn');
-    btn.disabled = !st.kind || !st.reason || !st.side || st.saving;
+    btn.disabled = !st.kind || !st.reasons.length || !st.side || st.saving;
     btn.className = 'big-btn' + (st.kind === 'same' ? ' same' : '');
-    btn.textContent = st.saving ? 'Saving…' : !st.kind ? 'Pick new or same' : !st.reason ? 'Pick a reason' : !st.side ? 'Pick a side' : st.kind === 'new' ? '✦ Log new tube' : '✦ Log re-drop';
+    btn.textContent = st.saving ? 'Saving…' : !st.kind ? 'Pick new or same' : !st.reasons.length ? 'Pick a reason' : !st.side ? 'Pick a side' : st.kind === 'new' ? '✦ Log new tube' : '✦ Log re-drop';
   }
   document.querySelectorAll('.kind').forEach(b => b.onclick = () => { st.kind = st.kind === b.dataset.kind ? null : b.dataset.kind; renderChoices(); });
   document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { st.side = b.dataset.side; renderChoices(); });
-  document.querySelectorAll('.reasons button').forEach(b => b.onclick = () => { st.reason = st.reason === b.dataset.reason ? null : b.dataset.reason; renderChoices(); });
+  document.querySelectorAll('.reasons button').forEach(b => b.onclick = () => { const r = b.dataset.reason; st.reasons = st.reasons.includes(r) ? st.reasons.filter(x => x !== r) : [...st.reasons, r]; renderChoices(); });
 
   // ----- length -----
   function renderLen() {
@@ -355,17 +355,17 @@
 
   // ----- log -----
   $('logBtn').onclick = async () => {
-    if (!st.kind || !st.reason || !st.side || st.saving) return;
+    if (!st.kind || !st.reasons.length || !st.side || st.saving) return;
     TTA.unlock(); // inside the tap, so the award can play sound after the save
     st.saving = true; renderChoices();
-    const note = st.reason === 'other' ? $('note').value.trim() || null : null;
-    const body = { at: current().toISOString(), kind: st.kind, side: st.side, reason: st.reason, length_cm: st.len, note };
+    const note = st.reasons.includes('other') ? $('note').value.trim() || null : null;
+    const body = { at: current().toISOString(), kind: st.kind, side: st.side, reason: st.reasons.join(','), length_cm: st.len, note };
     try {
       const { event } = await TT.api('/events', { method: 'POST', body });
       evs.push(TT.parse(event)); evs.sort((a, b) => a.at - b.at || a.id - b.id);
       TT.remember(evs);
       const wasNew = st.kind === 'new';
-      st.at = null; st.kind = null; st.reason = null; $('note').value = ''; st.len = null; $('len').value = lenStart();
+      st.at = null; st.kind = null; st.reasons = []; $('note').value = ''; st.len = null; $('len').value = lenStart();
       if (navigator.vibrate) navigator.vibrate([15, 40, 15]);
       const award = TTA.forEvent(TTA.compute(evs), event.id);
       const done = () => TT.toast(wasNew ? 'New tube logged ✦' : 'Re-drop logged ✦', {
@@ -373,7 +373,7 @@
           try {
             await TT.api('/events/' + event.id, { method: 'DELETE' });
             evs = evs.filter(e => e.id !== event.id); TT.remember(evs);
-            st.kind = event.kind; st.side = event.side; st.reason = event.reason || null; $('note').value = event.note || ''; st.len = event.length_cm;
+            st.kind = event.kind; st.side = event.side; st.reasons = event.reason ? event.reason.split(',') : []; $('note').value = event.note || ''; st.len = event.length_cm;
             const at = new Date(event.at); st.at = Date.now() - at > 60e3 ? at : null;
             renderAll(); TT.toast('Undone');
           } catch (err) { TT.toast(err.message, { err: true }); }
