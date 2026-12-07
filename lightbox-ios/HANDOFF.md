@@ -27,7 +27,9 @@
   not from the first square crossed, which is what let presses near an edge pick the wrong line. On by default.
 - **Half-done lines**: a number gets a warm glow when all its light is in but squares are still undecided, and a
   soft shadow when everything left must be light.
-- **Icon**: five ideas in `lightbox/tools/icon-concepts.html`. None is in use; the app still has the old icon.
+- **Icon** (7 December 2026): idea B, "One pane to go", from `lightbox/tools/icon-concepts.html` is now the icon.
+  The drawing is `lightbox/icon.svg`; the web PNGs, the app's `icon-1024.png` and the home page picker thumbnail are
+  all made from it. The app icon PNG must have no transparency.
 - Not yet tried on a phone: the share sheet, and how smoothly the map scrolls. `.claude/launch.json` (repo root,
   untracked) is only a local test server setting.
 

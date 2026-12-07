@@ -50,7 +50,8 @@ The iPhone app in `../lightbox-ios` packs this folder inside it.
 | `tools/replay.mjs` | Plays every level of both games through and checks each one ends solved |
 | `tools/sheet.html` | Every picture on one page, for checking the art (serve the site folder and open it) |
 | `tools/pictures-a.js`, `pictures-b.js` | The pictures and mosaics for the six later buildings (twelve and a mosaic each, in building order) |
-| `tools/icon-concepts.html` | Ideas for a new app icon; not used by the game |
+| `icon.svg` | The icon (an arched window with one dark pane left). `icon-180.png`, `icon-512.png` and the app's `icon-1024.png` are exports of it: `rsvg-convert -w 1024 -h 1024 icon.svg`, then saved with no transparency |
+| `tools/icon-concepts.html` | The five icon ideas; B, "One pane to go", became `icon.svg` |
 | `tools/overlap-drafts.js` | Overlap pictures drawn but not in the game yet |
 | `package.json` | Only tells Node these files are modules, so the tools run |
 
