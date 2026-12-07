@@ -1,10 +1,11 @@
 // End-of-round show: every found word gets its moment, points fly into a racing scoreboard,
-// words nobody else found get stamped x2. The host can change the speed live for everyone.
-// Then bonuses, heat maps, loot-box badges, and good/bad sport speech bubbles.
-import { makeBoard } from './board.js?v=cdcfe2c-1795303748';
-import { sfx } from './sfx.js?v=cdcfe2c-1795303748';
-import { haptic } from './net.js?v=cdcfe2c-1795303748';
-import { ICONS, UI } from './icons.js?v=cdcfe2c-1795303748';
+// words nobody else found get stamped x2. Every device plays it at its own speed: it follows the host's
+// choice until someone picks a speed (or Skip) of their own. Then bonuses, heat maps, loot-box badges, and
+// good/bad sport talk, which is held back until this screen's own show is over.
+import { makeBoard } from './board.js?v=ba0ade7-1796604928';
+import { sfx } from './sfx.js?v=ba0ade7-1796604928';
+import { haptic } from './net.js?v=ba0ade7-1796604928';
+import { ICONS, UI } from './icons.js?v=ba0ade7-1796604928';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initial = n => esc((n || '?').trim().charAt(0).toUpperCase() || '?');
@@ -28,11 +29,15 @@ export function runReveal(R, opt) {
   const alliances = Object.fromEntries((R.alliances || []).map(a => [a.id, a]));
   const me = opt.me;
   const coop = R.mode === 'coop';
-  let speed = 1;
-  // 1x plays at what used to be half speed; the host's buttons scale from there.
+  // The show's speed on this device: the host's, unless a speed was picked here (`own`). A standing choice
+  // from the settings sheet ("always 2x", "always skip") comes in as opt.pref.
+  let hostSpeed = 1, own = null;
+  const standing = opt.pref ? String(opt.pref()) : 'host';
+  if (SPEEDS.includes(+standing)) own = +standing;
+  // 1x plays at what used to be half speed; the buttons scale from there.
   const BASE_PACE = 0.5;
-  const pace = () => speed * BASE_PACE;
-  let done = false;
+  const pace = () => (own || hostSpeed) * BASE_PACE;
+  let done = false, closed = false;
 
   const stageCol = document.createElement('div'); stageCol.className = 'stage-col';
   const stage = document.createElement('div'); stage.className = 'stage';
@@ -53,16 +58,29 @@ export function runReveal(R, opt) {
   if (tv) stageCol.appendChild(extra);
   document.body.appendChild(root);
 
-  // ---------- speed control (host drives it for everyone) ----------
+  // ---------- speed control ----------
+  // The host's buttons move everyone who is still following the host. Everyone else's buttons only change
+  // their own screen; "Host" goes back to following.
   function renderCtl() {
-    if (done) { ctl.innerHTML = ''; return; }
-    if (opt.isHost()) {
-      ctl.innerHTML = `${SPEEDS.map(s => `<button class="btn small ${s === speed ? '' : 'ghost'}" data-s="${s}">${s === 0.5 ? '½' : s}×</button>`).join('')}<button class="btn small ghost" data-skip="1">Skip</button>`;
-      ctl.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => opt.control({ speed: +b.dataset.s }); });
-      ctl.querySelector('[data-skip]').onclick = () => opt.control({ skip: true });
-    } else ctl.innerHTML = speed !== 1 ? `<span class="speed-tag">${speed === 0.5 ? '½' : speed}× speed</span>` : '';
+    const gear = opt.onSettings ? `<button class="icon-btn ctl-gear" data-gear aria-label="Settings">${UI.gear}</button>` : '';
+    if (done) ctl.innerHTML = gear;
+    else {
+      const host = opt.isHost();
+      const cur = own || hostSpeed;
+      ctl.innerHTML = `${host ? '' : `<button class="btn small ${own ? 'ghost' : ''}" data-follow="1">Host</button>`}${SPEEDS.map(s => `<button class="btn small ${(host || own) && s === cur ? '' : 'ghost'}${!host && !own && s === hostSpeed ? ' hosted' : ''}" data-s="${s}">${s === 0.5 ? '½' : s}×</button>`).join('')}<button class="btn small ghost" data-skip="1">Skip</button>${gear}`;
+      ctl.querySelectorAll('[data-s]').forEach(b => {
+        b.onclick = () => {
+          if (opt.isHost()) { own = null; hostSpeed = +b.dataset.s; opt.control({ speed: hostSpeed }); } else own = +b.dataset.s;
+          haptic('tick'); renderCtl();
+        };
+      });
+      const follow = ctl.querySelector('[data-follow]');
+      if (follow) follow.onclick = () => { own = null; haptic('tick'); renderCtl(); };
+      ctl.querySelector('[data-skip]').onclick = () => { if (opt.isHost()) opt.control({ skip: true }); resolveSkip(); };
+    }
+    const g = ctl.querySelector('[data-gear]');
+    if (g) g.onclick = () => opt.onSettings();
   }
-  renderCtl();
 
   // ---------- scoreboard: a tower of letter tiles, seen edge-on, for each player ----------
   // Towers are scaled to whoever is ahead right now (at least 10 points' worth), so as someone pulls away
@@ -71,12 +89,22 @@ export function runReveal(R, opt) {
   // A handicap as people read it: 12 means points added, −12 means points taken off.
   const hcpText = v => (v < 0 ? `−${Math.abs(v)}` : `${v}`);
   const signed = v => (v < 0 ? `−${Math.abs(v)}` : `+${v}`);
-  const TOWER_H = tv ? Math.max(180, Math.min(620, innerHeight * 0.6)) : Math.max(110, Math.min(250, innerHeight - 596));
+  let towerH = tv ? Math.max(180, Math.min(620, innerHeight * 0.6)) : Math.max(110, Math.min(250, innerHeight - 596));
+  // On the TV the towers get shorter once the show is over, to make room under them for what people say:
+  // the talk panel always gets a good third of the column, however small the window is.
+  function tvFinalTowerH() {
+    const avail = innerHeight - 0.08 * Math.min(innerWidth, innerHeight);
+    const hint = scoreCol.querySelector('.tap-hint');
+    const around = scores.offsetHeight - towerH + (hint ? hint.offsetHeight : 0) + 44; // names, scores, gaps
+    const talk = Math.max(150, avail * 0.38);
+    return Math.round(Math.max(80, Math.min(500, innerHeight * 0.36, avail - around - talk)));
+  }
   const MIN_TOP = 10;
   scores.className = 'towers';
-  scores.style.setProperty('--th', `${TOWER_H}px`);
+  scores.style.setProperty('--th', `${towerH}px`);
   // (Scaled to the tallest stack, which is the top score unless a minus handicap crossed some of it out.)
-  const rescale = () => scores.style.setProperty('--ppx', `${(TOWER_H / Math.max(MIN_TOP, ...Object.values(rows).map(c => c._cum || 0))).toFixed(3)}px`);
+  const rescale = () => scores.style.setProperty('--ppx', `${(towerH / Math.max(MIN_TOP, ...Object.values(rows).map(c => c._cum || 0))).toFixed(3)}px`);
+  const setTowerH = h => { towerH = h; scores.style.setProperty('--th', `${h}px`); rescale(); };
   const rows = {};
   rescale();
   const jitter = (id, i) => { const h = Math.sin(i * 12.9898 + id.charCodeAt(0) * 78.233) * 43758.5453; return h - Math.floor(h); };
@@ -84,7 +112,7 @@ export function runReveal(R, opt) {
     const col = document.createElement('div');
     col.className = 'tcol';
     const a = p.alliance && alliances[p.alliance];
-    col.innerHTML = `<div class="tower" ${a ? `style="--ac:${a.color}"` : ''}>${CROWN}<div class="tiles"></div></div><div class="tsc">0</div>${chipHTML(p, 'tiny')}<div class="tname">${esc(p.name)}</div>${R.handicap && !coop ? `<div class="thcp ${p.hcp ? (p.hcp < 0 ? 'minus' : '') : 'none'}">HCP ${hcpText(p.hcp || 0)}</div>` : ''}`;
+    col.innerHTML = `<div class="tower" ${a ? `style="--ac:${a.color}"` : ''}>${CROWN}<div class="tiles"></div></div><div class="tsc">0</div><span class="tchip">${chipHTML(p, 'tiny')}</span><div class="tname">${esc(p.name)}</div>${R.handicap && !coop ? `<div class="thcp ${p.hcp ? (p.hcp < 0 ? 'minus' : '') : 'none'}">HCP ${hcpText(p.hcp || 0)}</div>` : ''}`;
     col.onclick = () => openPlayer(p.id);
     col.title = p.name;
     scores.appendChild(col);
@@ -98,10 +126,12 @@ export function runReveal(R, opt) {
   // alliance) found. So it goes shared threes, unique threes, shared fours, unique fours, and so on.
   const order = R.words.slice().sort((a, b) => a.w.length - b.w.length || (a.solo - b.solo) || b.finders.length - a.finders.length || a.w.localeCompare(b.w));
   const laid = new Set();
+  // What a word was worth to one finder: its points, plus their bridge bonus, plus their Marathon extra.
+  const wordPts = (wd, id) => wd.pts + ((wd.bonus || {})[id] || 0) + ((wd.mara || {})[id] || 0);
   function itemsFor(id) {
     const p = byId[id];
     const out = [];
-    for (const wd of order) if (wd.finders.includes(id)) out.push({ key: `w:${wd.w}:${id}`, pts: wd.pts + ((wd.bonus || {})[id] || 0), label: wd.w, cls: wd.solo ? 'solo' : '' });
+    for (const wd of order) if (wd.finders.includes(id)) out.push({ key: `w:${wd.w}:${id}`, pts: wordPts(wd, id), label: wd.w, cls: wd.solo ? 'solo' : '' });
     if (p.bananaBonus) out.push({ key: `banana:${id}`, pts: p.bananaBonus, label: 'banana', cls: 'solo' });
     if (p.strokes) out.push({ key: `stroke:${id}`, pts: p.strokes, label: 'handicap', cls: p.strokes < 0 ? 'minus' : 'stroke' });
     (R.fun || []).forEach((a, k) => { if (a.winners.some(w => w.id === id)) out.push({ key: `fun:${k}:${id}`, pts: a.pts, label: a.title, cls: 'fun' }); });
@@ -178,6 +208,22 @@ export function runReveal(R, opt) {
   }
   const ranked = () => players.slice().sort((a, b) => running[b.id] - running[a.id] || a.name.localeCompare(b.name));
 
+  // The Marathon Medal (longest word of Auntie JJ & Uncle T-Bone's Marathon) hangs by the winner's tile.
+  const medals = [...new Map((R.marathon || []).filter(x => byId[x.id]).sort((a, b) => a.len - b.len).map(x => [x.id, x])).values()];
+  const medaled = new Set();
+  function giveMedal(id, instant) {
+    const col = rows[id];
+    if (!col || medaled.has(id)) return;
+    medaled.add(id);
+    const m = document.createElement('span');
+    m.className = `tmedal${instant ? '' : ' drop'}`;
+    m.innerHTML = ICONS.medal;
+    m.title = 'Marathon Medal';
+    col.querySelector('.tchip').appendChild(m);
+    col.classList.add('medalist');
+    if (!instant) { col.classList.remove('hit'); void col.offsetWidth; col.classList.add('hit'); }
+  }
+
   // ---------- timing that follows the host's speed ----------
   let resolveSkip;
   const skipped = new Promise(r => { resolveSkip = r; });
@@ -233,6 +279,8 @@ export function runReveal(R, opt) {
     const tags = [];
     const bonusIds = Object.keys(wd.bonus || {});
     if (bonusIds.length) tags.push(`<span class="wtag bridge">+${Math.max(...Object.values(wd.bonus))} bridge</span>`);
+    const maraPts = Object.values(wd.mara || {});
+    if (maraPts.length) tags.push(`<span class="wtag mara">+${Math.max(...maraPts)} marathon</span>`);
     const vias = Object.values(wd.via || {});
     if (vias.includes('challenge')) tags.push('<span class="wtag vote">voted in</span>');
     if (vias.includes('leak')) tags.push('<span class="wtag leak">leaked</span>');
@@ -326,7 +374,7 @@ export function runReveal(R, opt) {
       await Promise.race([wait(lead), skipped]);
       if (done) return;
       beat.forEach((wd, j) => {
-        for (const id of wd.finders) fly(cards[j].querySelector('.pts'), id, wd.pts + ((wd.bonus || {})[id] || 0), wd.solo ? 'solo' : '', wd.w, `w:${wd.w}:${id}`);
+        for (const id of wd.finders) fly(cards[j].querySelector('.pts'), id, wordPts(wd, id), wd.solo ? 'solo' : '', wd.w, `w:${wd.w}:${id}`);
         if (wd.solo) soloStamp(wd, dur, cards[j]);
       });
       await Promise.race([wait(dur - lead), skipped]);
@@ -335,6 +383,20 @@ export function runReveal(R, opt) {
       if (teamBar) { teamFound += beat.length; teamBar.querySelector('i').style.transform = `scaleX(${teamFound / Math.max(1, R.coop.possible)})`; teamBar.querySelector('b').textContent = teamFound; }
     }
     await Promise.race([wait(500), skipped]);
+    // The Marathon Medal: who had the longest word while Auntie JJ & Uncle T-Bone's Marathon was on.
+    for (const x of medals) {
+      if (done) return;
+      const p = byId[x.id];
+      mini.unlight();
+      stage.innerHTML = `<div class="bonus-card medal-card pop-in"><div class="medal-big">${ICONS.medal}</div><div class="bonus-title">Marathon Medal</div><div class="medal-who">${chipHTML(p, 'big')}<b>${esc(p.name)}${x.id === me ? ' (you!)' : ''}</b></div><div class="muted">Longest word of Auntie JJ &amp; Uncle T-Bone's Marathon: ${x.len} letters</div></div>`;
+      sfx.bell(true);
+      burst(stage, 22);
+      if (x.id === me) haptic('success');
+      await Promise.race([wait(900), skipped]);
+      if (done) return;
+      giveMedal(x.id);
+      await Promise.race([wait(1500), skipped]);
+    }
     // Bonuses that land after the words.
     const banana = players.filter(p => p.bananaBonus);
     if (banana.length && !done) {
@@ -474,6 +536,10 @@ export function runReveal(R, opt) {
       for (const it of itemsFor(p.id)) score(p.id, it.pts, it.label, { instant: true, cls: it.cls, key: it.key });
       if (running[p.id] < p.round) score(p.id, p.round - running[p.id], 'bonus', { instant: true });
     }
+    medals.forEach(x => giveMedal(x.id, true));
+    // Now (and only now) what people have been saying may show: after the fanfare has had its moment.
+    talkOpenAt = performance.now() + (tv ? 1800 : 2600);
+    setTimeout(pumpTalk, tv ? 1850 : 2650);
     const order = ranked();
     const top = order[0];
     const tied = order.filter(p => p.round === top.round);
@@ -530,6 +596,7 @@ export function runReveal(R, opt) {
       setTimeout(() => openLoot(extra.querySelector('.loot-host'), me), 900);
     }
     renderActions();
+    if (tv) setTowerH(tvFinalTowerH());
   }
 
   // A player's own words (not ones leaked to them), longest first.
@@ -608,62 +675,186 @@ export function runReveal(R, opt) {
   }
 
   // ---------- good / bad sport ----------
+  // Tap a button to say a line. Hold it to go way over the top: a wheel of the other players opens around
+  // your thumb, and sliding onto one of them aims the line at that person (let go in the middle for everyone).
   function attitudeHTML() {
     const mineP = byId[me];
     if (!mineP) return '';
     const ranked = players.slice().sort((a, b) => b.round - a.round);
     const won = mineP.round === ranked[0].round && mineP.round > 0;
-    return `<div class="row attitude"><button class="btn small mint grow" data-att="good">${won ? 'Gracious winner' : 'Good sport'}</button><button class="btn small grow" data-att="bad">${won ? 'Sore winner' : 'Sore loser'}</button></div>`;
+    const others = players.length > 1;
+    return `<div class="row attitude"><button class="btn small mint grow" data-att="good">${won ? 'Gracious winner' : 'Good sport'}</button><button class="btn small grow" data-att="bad">${won ? 'Sore winner' : 'Sore loser'}</button></div>
+      <div class="hint-line att-hint">Tap to say it. <b>Hold</b> to go way over the top${others ? ', then slide to someone to aim it right at them' : ''}.</div>`;
   }
+  const HOLD_MS = 320;
   function wireAttitude() {
+    const others = players.filter(p => p.id !== me);
     extra.querySelectorAll('[data-att]').forEach(b => {
-      b.onclick = () => { opt.attitude(b.dataset.att); haptic('tick'); b.classList.add('picked'); setTimeout(() => b.classList.remove('picked'), 2500); };
+      const kind = b.dataset.att;
+      let hold = null; // the press in progress: { id, x, y, timer, wheel }
+      const say = o => {
+        opt.attitude(kind, o);
+        b.classList.add('picked');
+        setTimeout(() => b.classList.remove('picked'), 2500);
+      };
+      const end = (send, e) => {
+        const h = hold;
+        hold = null;
+        if (!h) return;
+        clearTimeout(h.timer);
+        b.classList.remove('charging');
+        try { b.releasePointerCapture(h.id); } catch {}
+        if (h.wheel) {
+          const target = h.wheel.close();
+          if (send) { say({ intense: true, target: target || undefined }); haptic('success'); }
+          return;
+        }
+        // A plain tap, as long as the finger is still on (or near) the button.
+        const r = b.getBoundingClientRect();
+        const on = !e || (e.clientX > r.left - 24 && e.clientX < r.right + 24 && e.clientY > r.top - 24 && e.clientY < r.bottom + 24);
+        if (send && on) { say(); haptic('tick'); }
+      };
+      b.onpointerdown = e => {
+        if (hold || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        hold = { id: e.pointerId, x: e.clientX, y: e.clientY, wheel: null };
+        try { b.setPointerCapture(e.pointerId); } catch {}
+        b.classList.add('charging');
+        hold.timer = setTimeout(() => {
+          if (!hold) return;
+          b.classList.remove('charging');
+          hold.wheel = aimWheel(kind, others, hold.x, hold.y);
+          haptic('warning');
+        }, HOLD_MS);
+      };
+      b.onpointermove = e => {
+        if (!hold || e.pointerId !== hold.id) return;
+        hold.x = e.clientX; hold.y = e.clientY;
+        if (hold.wheel) hold.wheel.move(e.clientX, e.clientY);
+      };
+      b.onpointerup = e => { if (hold && e.pointerId === hold.id) end(true, e); };
+      b.onpointercancel = () => end(false);
+      b.oncontextmenu = e => e.preventDefault();
+      b.onclick = e => { if (e.detail === 0) say(); }; // a keyboard press
     });
   }
-  // Phones get one-line entries in the Trash talk section; the TV pops a small bubble beside the row.
-  function banter(m) {
+
+  // The wheel: everyone else around a ring, centred on the thumb (nudged in from the screen's edges so every
+  // tile is reachable). Nothing is picked until the thumb has actually moved, so a plain hold means everyone.
+  function aimWheel(kind, others, x, y) {
+    const n = others.length;
+    const pad = 44;
+    const R = n ? Math.max(70, Math.min(Math.max(92, (n * 62) / (2 * Math.PI)), Math.min(innerWidth, innerHeight) / 2 - pad)) : 0;
+    const cx = Math.max(R + pad, Math.min(innerWidth - R - pad, x));
+    const cy = Math.max(R + 104, Math.min(innerHeight - R - pad, y));
+    const el = document.createElement('div');
+    el.className = `aim-wheel ${kind}${n > 7 ? ' crowded' : ''}`;
+    el.style.cssText = `--x:${cx.toFixed(0)}px;--y:${cy.toFixed(0)}px;--r:${R.toFixed(0)}px`;
+    const everyone = n ? 'Everyone' : kind === 'bad' ? 'Extra salty' : 'Extra sweet';
+    el.innerHTML = `<div class="aw-cap"><small>${kind === 'bad' ? 'Way too salty, at' : 'Way too sweet, at'}</small><b>${everyone}</b></div>
+      ${n ? '<div class="aw-ring"></div>' : ''}<div class="aw-hub on">${UI.target}</div>
+      ${others.map((p, i) => {
+        const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
+        return `<div class="aw-opt" data-id="${p.id}" style="--ox:${(Math.cos(a) * R).toFixed(1)}px;--oy:${(Math.sin(a) * R).toFixed(1)}px;--c:${p.color}">${chipHTML(p, 'big')}<span>${esc(p.name)}</span></div>`;
+      }).join('')}`;
+    document.body.appendChild(el);
+    const hub = el.querySelector('.aw-hub'), cap = el.querySelector('.aw-cap b');
+    const opts = [...el.querySelectorAll('.aw-opt')];
+    let sel = null, armed = false;
+    return {
+      move(px, py) {
+        if (!n) return;
+        if (!armed && Math.hypot(px - x, py - y) < 16) return;
+        armed = true;
+        const dx = px - cx, dy = py - cy;
+        let pick = null;
+        if (Math.hypot(dx, dy) > Math.max(34, R * 0.42)) {
+          const a = (Math.atan2(dy, dx) + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2); // 0 at the top, clockwise
+          pick = others[Math.round((a / (Math.PI * 2)) * n) % n].id;
+        }
+        if (pick === sel) return;
+        sel = pick;
+        opts.forEach(o => o.classList.toggle('on', o.dataset.id === sel));
+        hub.classList.toggle('on', !sel);
+        cap.textContent = sel ? byId[sel].name : everyone;
+        haptic('tick');
+      },
+      close() { el.classList.add('out'); setTimeout(() => el.remove(), 180); return sel; },
+    };
+  }
+
+  // ---------- what people say: good/bad sport lines and brags ----------
+  // Nothing shows until this screen's own show is over (a line that lands early gives the winner away).
+  // Whatever arrived in the meantime then plays out, one line at a time.
+  const talkQ = [];
+  let talkBusy = false, talkOpenAt = Infinity, talkPanel = null;
+  const tvLines = []; // the TV's last few lines, newest first (more than fit: the panel shows what it can)
+  function banter(m) { talkQ.push(m); pumpTalk(); }
+  function pumpTalk() {
+    if (!done || closed || talkBusy || performance.now() < talkOpenAt) return;
+    const m = talkQ.shift();
+    if (!m) return;
+    talkBusy = true;
+    showTalk(m);
+    setTimeout(() => { talkBusy = false; pumpTalk(); }, tv ? 2200 : 1100);
+  }
+  // Phones list the lines in the Trash talk section. The TV has a panel under the scoreboard: every line is
+  // shown whole (it wraps, it's never cut off), newest on top.
+  function showTalk(m) {
     const p = byId[m.id];
-    const kind = m.role === 'brag' ? 'brag' : m.role.startsWith('bad') ? 'bad' : 'good';
+    if (!p) return;
+    const kind = m.role === 'brag' ? 'brag' : m.tone || (String(m.role).startsWith('bad') ? 'bad' : 'good');
+    const target = m.target ? byId[m.target] : null;
     // A brag shows the word it's about in bold.
     const W = m.word ? String(m.word).toUpperCase() : '';
     const textHTML = W ? esc(m.text).split(esc(W)).join(`<b>${esc(W)}</b>`) : esc(m.text);
-    sfx.pop();
-    const row = rows[m.id];
-    if (row) { row.classList.remove('talking'); void row.offsetWidth; row.classList.add('talking'); }
+    if (m.intense) (kind === 'bad' ? sfx.salty : sfx.gush)(); else sfx.pop();
+    const pulse = (id, cls) => { const row = rows[id]; if (row) { row.classList.remove(cls); void row.offsetWidth; row.classList.add(cls); } };
+    pulse(m.id, 'talking');
+    if (target) pulse(target.id, kind === 'bad' ? 'zinged' : 'hugged');
+    if (target && target.id === me) haptic(kind === 'bad' ? 'warning' : 'success');
+    const line = document.createElement('div');
+    line.className = `talk-line ${kind}${m.intense ? ' intense' : ''}`;
+    line.innerHTML = `${chipHTML(p, 'tiny')}<span class="tl-body"><b class="tl-who" style="color:${p.color}">${esc(p.name)}</b>${target ? `<span class="tl-at">${UI.target}<i style="color:${target.color}">${esc(target.name)}</i></span>` : ''} <span class="tl-text">${textHTML}</span></span>`;
     if (tv) {
-      if (!row) return;
-      row.querySelector('.bubble')?.remove();
-      const b = document.createElement('div');
-      b.className = `bubble above ${kind}`;
-      b.innerHTML = textHTML;
-      row.appendChild(b);
-      // Keep the whole quote on screen: nudge it down over the tower or in from the edge if it would spill off.
-      b.style.animation = 'none';
-      const r = b.getBoundingClientRect(), pad = 10;
-      b.style.animation = '';
-      let dy = Math.max(0, pad - r.top);
-      const dx = Math.min(0, innerWidth - pad - r.right) + Math.max(0, pad - r.left);
-      // Someone else talking at the same moment: sit just below their bubble instead of on top of it.
-      for (const other of document.querySelectorAll('.reveal .bubble:not(.out)')) {
-        if (other === b) continue;
-        const o = other.getBoundingClientRect();
-        const top = r.top + dy, left = r.left + dx;
-        if (left < o.right && left + r.width > o.left && top < o.bottom && top + r.height > o.top) dy += o.bottom + 8 - top;
+      if (!talkPanel) {
+        talkPanel = document.createElement('div');
+        talkPanel.className = 'talk-panel';
+        talkPanel.innerHTML = `<div class="talk-head">${UI.chat}<span>${coop ? 'Team chatter' : 'Trash talk'}</span></div><div class="talk-list"></div>`;
+        scoreCol.appendChild(talkPanel);
       }
-      if (dy || dx) b.style.transform = `translate(${dx}px, ${dy}px)`;
-      setTimeout(() => b.classList.add('out'), 8000);
-      setTimeout(() => b.remove(), 8600);
+      tvLines.forEach(x => x.classList.remove('fresh'));
+      line.classList.add('fresh');
+      tvLines.unshift(line);
+      tvLines.length = Math.min(tvLines.length, 8);
+      fitTalk();
       return;
     }
     const feed = extra.querySelector('.banter-feed');
     if (!feed) return;
     feed.querySelector('.empty-line')?.remove();
-    const line = document.createElement('div');
-    line.className = `talk-line ${kind}`;
-    line.innerHTML = `${p ? chipHTML(p, 'tiny') : ''}<span>${textHTML}</span>`;
     feed.prepend(line);
-    [...feed.querySelectorAll('.talk-line')].slice(6).forEach(x => x.remove());
+    [...feed.querySelectorAll('.talk-line')].slice(8).forEach(x => x.remove());
   }
+  // Fit the TV's talk panel to the room it has. Big type first: older lines make way until three are left.
+  // Still too much? Smaller type, down to a size that reads from the sofa, and then older lines go too. On a
+  // very small window one long line shrinks further: it is never cut off.
+  function fitTalk() {
+    if (!talkPanel) return;
+    const list = talkPanel.querySelector('.talk-list');
+    const vmin = Math.min(innerWidth, innerHeight);
+    const max = Math.max(17, Math.min(34, vmin * 0.027)), floor = Math.min(max, Math.max(14, vmin * 0.019));
+    let f = max;
+    const set = () => talkPanel.style.setProperty('--tf', `${f.toFixed(1)}px`);
+    const fits = () => list.scrollHeight <= list.clientHeight + 1;
+    list.replaceChildren(...tvLines); // start from everything we have: a bigger window brings lines back
+    set();
+    while (!fits() && list.children.length > 3) list.lastElementChild.remove();
+    while (!fits() && f > floor) { f = Math.max(floor, f - 1); set(); }
+    while (!fits() && list.children.length > 1) list.lastElementChild.remove();
+    while (!fits() && f > 9) { f -= 1; set(); }
+  }
+  const onResize = () => { if (tv && done && !closed) { setTowerH(tvFinalTowerH()); fitTalk(); } };
+  addEventListener('resize', onResize);
 
   function renderActions() {
     actions.innerHTML = '';
@@ -680,19 +871,29 @@ export function runReveal(R, opt) {
     }
   }
 
+  renderCtl();
   sequence().then(finish, finish);
   skipped.then(finish);
+  if (standing === 'skip') resolveSkip(); // "always skip" in this device's settings
 
   return {
     el: root,
     refreshActions() { if (done) renderActions(); else renderCtl(); },
     done: () => done,
+    // From the host, by way of the server. A device that picked its own speed keeps it, and keeps watching
+    // when the host skips.
     control(m) {
-      if (m.speed) { speed = m.speed; renderCtl(); }
-      if (m.skip && !done) resolveSkip();
+      if (m.speed) { hostSpeed = m.speed; renderCtl(); }
+      if (m.skip && !done && !own) resolveSkip();
     },
+    skip() { if (!done) resolveSkip(); },
     banter,
-    close() { done = true; mini.destroy(); root.remove(); document.querySelectorAll('.flyer, canvas.confetti').forEach(x => x.remove()); },
+    close() {
+      done = true; closed = true;
+      removeEventListener('resize', onResize);
+      mini.destroy(); root.remove();
+      document.querySelectorAll('.flyer, canvas.confetti, .aim-wheel').forEach(x => x.remove());
+    },
   };
 }
 

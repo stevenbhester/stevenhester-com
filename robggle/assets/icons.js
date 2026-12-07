@@ -55,6 +55,16 @@ export const ICONS = {
   sun: svg('<circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity=".25"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'),
   moon: svg('<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10Z" fill="currentColor" fill-opacity=".25"/>'),
   trophy: svg('<path d="M7 4h10v5a5 5 0 0 1-10 0Z" fill="currentColor" fill-opacity=".25"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/>'),
+  // The Marathon medal: a gold disc on a ribbon, with a bell on it, in full color.
+  medal: `<svg viewBox="0 0 24 24" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M6.600 1.500h3.800l2.300 6.200-3.300 1.700Z" fill="#ff5c8a" stroke="#8f1f45" stroke-width="1"/>
+    <path d="M17.400 1.500h-3.800l-2.300 6.200 3.300 1.700Z" fill="#5ab0ff" stroke="#1f5a99" stroke-width="1"/>
+    <circle cx="12" cy="15.200" r="7" fill="#ffd23f" stroke="#b38f10" stroke-width="1.200"/>
+    <circle cx="12" cy="15.200" r="5.300" fill="none" stroke="#fff3a8" stroke-width=".8"/>
+    <path d="M12 11.300v1" stroke="#5a3f05" stroke-width="1.100"/>
+    <path d="M9.300 17.300v-2.200a2.700 2.700 0 0 1 5.400 0v2.200l1 1H8.300Z" fill="#7a5a10" stroke="#5a3f05" stroke-width=".8"/>
+    <circle cx="12" cy="19.300" r=".95" fill="#5a3f05"/>
+  </svg>`,
   gift: svg('<rect x="3" y="9" width="18" height="12" rx="1"/><path d="M3 13h18M12 9v12M12 9c-3 0-5-1-5-3s3-2 5 3c2-5 5-5 5-3s-2 3-5 3"/>'),
 };
 
@@ -88,7 +98,14 @@ export const UI = {
   check: svg('<path d="M5 12l5 5 9-10"/>'),
   bot: svg('<rect x="4" y="7" width="16" height="12" rx="4"/><path d="M12 3v4M9 21h6"/><circle cx="12" cy="3" r="1" fill="currentColor"/><circle cx="9" cy="13" r="1.6" fill="currentColor"/><circle cx="15" cy="13" r="1.6" fill="currentColor"/><path d="M2 12v3M22 12v3"/>'),
   sparkle: svg('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500l1.300 2.600 2.800-.700 1 2.700 2.800.800-.600 2.800L21.500 12l-2.200 1.300.600 2.800-2.800.800-1 2.700-2.800-.700L12 21.500l-1.300-2.600-2.800.700-1-2.700-2.800-.800.600-2.800L2.500 12l2.200-1.300-.600-2.800 2.800-.800 1-2.700 2.800.700Z"/>'),
+  music: svg('<path d="M9 18V5l11-2v13"/><circle cx="6.500" cy="18" r="2.500" fill="currentColor" fill-opacity=".25"/><circle cx="17.500" cy="16" r="2.500" fill="currentColor" fill-opacity=".25"/>'),
+  buzz: svg('<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4.500 8v8M2 10v4M19.500 8v8M22 10v4"/>'),
+  help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.800 2.800 0 1 1 4.200 2.400c-.900.600-1.500 1.100-1.500 2.300"/><circle cx="12" cy="17.300" r=".7" fill="currentColor"/>'),
+  target: svg('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
+  film: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/><path d="M10.500 9.500l4 2.500-4 2.500Z" fill="currentColor"/>'),
   // chaos events
+  marathon: ICONS.medal,
   sam: ICONS.car,
   sleepover: ICONS.z,
   robbert: ICONS.three,

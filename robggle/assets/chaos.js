@@ -1,8 +1,8 @@
 // Family Chaos Mode, client side. The server planned every event; this draws them in sync
 // (phones and the TV use the same server clock) and enforces the parts phones can check instantly.
-import { sfx } from './sfx.js?v=cdcfe2c-1795303748';
-import { haptic } from './net.js?v=cdcfe2c-1795303748';
-import { UI } from './icons.js?v=cdcfe2c-1795303748';
+import { sfx } from './sfx.js?v=ba0ade7-1796604928';
+import { haptic } from './net.js?v=ba0ade7-1796604928';
+import { UI } from './icons.js?v=ba0ade7-1796604928';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tutKey = t => (t === 'leak' || t === 'sleepover' ? t + '2' : t); // bump when a tutorial changes
@@ -74,6 +74,13 @@ export const INFO = {
     tvShort: "Everyone's most-used letter just blasted into space!",
     tut: "Jess is launching rockets. Whichever letter you've used the most this round blasts off into space, and you can't use it until it lands again. Everyone loses a different letter.",
   },
+  marathon: {
+    blurb: 'Longest word wins a medal',
+    title: 'Auntie JJ & Uncle T-Bone Marathon', color: '#4de8f0',
+    short: 'Longest word wins the medal, and long words score extra!',
+    tvShort: 'Longest word wins the medal. Long words score extra while it lasts!',
+    tut: "Auntie JJ and Uncle T-Bone go the distance. While their marathon is on, everyone can see who has traced the longest word so far, but not what the word is. Match their length and nothing changes: whoever got there first keeps the lead, so you have to go longer. Whoever leads when time is up gets the medal with the bell. And the extra points a long word earns are doubled for everyone: 5 letters is worth 3 instead of 2, 6 is worth 5, 7 is worth 9.",
+  },
   wordle: {
     blurb: 'Find the hidden 5-letter word',
     title: "G-ma's Wordle Chat", color: '#6aaa64',
@@ -113,6 +120,7 @@ export class Chaos {
     if (round.banana && round.banana.removed) round.banana.removed.forEach(i => board.setHole(i, true));
     this.heights = (round.climb || []).slice();          // Charlie: how tall each of my tiles is
     this.launchData = round.launch || null;               // Jess: { id, letter, tiles }
+    this.mara = new Map((round.marathon || []).map(x => [x.eid, x])); // Marathon: event id -> { id (leader), len, done }
     this.wd = { slots: [null, null, null, null, null], status: {}, n: 0, last: null, guesses: [], over: !!(round.wordle && round.wordle.winner) };
     if (round.wordle) for (const g of round.wordle.guesses || []) this.wordleApply(g);
   }
@@ -193,7 +201,8 @@ export class Chaos {
     if (e.type === 'robbert') b.el.classList.add('robbert');
     if (e.type === 'leak') { b.el.classList.add('leaky'); this.openTips(e); }
     if (e.type === 'banana') { this.bananaFull = (e.data && e.data.full) || BANANA_FULL; this.bananaFirst = null; b.el.classList.add('banana-mode'); if (this.mode === 'phone' && !this.bananaDone) this.showBanana(); sfx.bananaHello(); }
-    if (e.type === 'set' && this.mode === 'phone') this.fx.set = new SetCards(b, ms => { this.onSetCleared && this.onSetCleared(ms); }, e.dur);
+    if (e.type === 'set' && this.mode === 'phone') { this.fx.set = new SetCards(b, ms => { this.onSetCleared && this.onSetCleared(ms); }, e.dur); this.setHelp(true); }
+    if (e.type === 'marathon') { b.el.classList.add('marathon-on'); this.showMarathon(e); }
     if (e.type === 'sleepover') sfx.snore();
     if (e.type === 'sam') sfx.vroom();
     if (e.type === 'monster') b.el.classList.add('monster-on');
@@ -257,6 +266,13 @@ export class Chaos {
       if (st && !this.bananaDone) { st.classList.add('done'); st.querySelector('.banana-sub').textContent = "Time's up for Nana's banana"; setTimeout(() => st.remove(), 3000); }
     }
     if (e.type === 'set' && this.fx.set) { this.fx.set.destroy(); this.fx.set = null; }
+    if (e.type === 'set') { this.setHelp(false); document.querySelectorAll('.set-rules').forEach(x => x.remove()); }
+    if (e.type === 'marathon') {
+      b.el.classList.remove('marathon-on');
+      // (The server says who won a moment later; if that never comes, the panel still goes away.)
+      const st = this.hud && this.hud.querySelector(`.mara-stage[data-eid="${e.id}"]`);
+      if (st) setTimeout(() => { if (!st.classList.contains('result')) st.remove(); }, 2500);
+    }
     if (e.type === 'monster') {
       b.el.classList.remove('monster-on');
       b.tileEls.forEach(t => { t.classList.remove('monster'); t.style.removeProperty('--fx'); t.style.removeProperty('--fy'); });
@@ -280,6 +296,72 @@ export class Chaos {
   }
 
   isActive(type) { return this.events.find(e => e.type === type && this.state.get(e.id) === 'active') || null; }
+
+  // ---------- Ready, Set, CJ: a button that explains Set, fast ----------
+  setHelp(on) {
+    if (!this.hud) return;
+    this.hud.querySelector('.set-help')?.remove();
+    if (!on) return;
+    const b = document.createElement('button');
+    b.className = 'set-help pop-in';
+    b.innerHTML = `${UI.help}How do sets work?`;
+    b.onclick = () => { setRules(); haptic('tick'); };
+    this.hud.appendChild(b);
+  }
+
+  // ---------- Auntie JJ & Uncle T-Bone Marathon ----------
+  // A panel everyone sees: who has the longest word so far and how many letters, never the word itself.
+  showMarathon(e) {
+    if (!this.hud) return;
+    this.hud.querySelectorAll('.mara-stage').forEach(x => x.remove());
+    const w = document.createElement('div');
+    w.className = 'mara-stage pop-in';
+    w.dataset.eid = e.id;
+    w.innerHTML = `<span class="mara-medal">${UI.marathon}</span><div class="mara-info"><b></b><small></small></div>`;
+    this.hud.appendChild(w);
+    this.drawMarathon(e.id);
+  }
+
+  drawMarathon(eid) {
+    const w = this.hud && this.hud.querySelector(`.mara-stage[data-eid="${eid}"]`);
+    if (!w || w.classList.contains('result')) return;
+    const M = this.mara.get(eid);
+    const p = M && M.id ? this.member(M.id) : null;
+    const mine = M && M.id && M.id === this.me;
+    w.classList.toggle('mine', !!mine);
+    w.style.setProperty('--pc', p ? p.color : INFO.marathon.color);
+    w.querySelector('b').innerHTML = !M || !M.id ? 'Nobody leads yet' : mine ? `You lead with ${M.len} letters!` : `${esc(p ? p.name : 'Someone')} leads with ${M.len} letters`;
+    w.querySelector('small').textContent = !M || !M.id ? 'Longest word wins the medal. Long words score extra!'
+      : mine ? 'Hold on! A tie keeps you in front.' : `Trace ${M.len + 1} or more to take the medal`;
+  }
+
+  // Server: somebody traced a longer word than the leader's.
+  marathonLead(m) {
+    const was = this.mara.get(m.eid);
+    this.mara.set(m.eid, { eid: m.eid, id: m.id, len: m.len });
+    this.drawMarathon(m.eid);
+    const w = this.hud && this.hud.querySelector(`.mara-stage[data-eid="${m.eid}"]`);
+    if (w) { w.classList.remove('nudge'); void w.offsetWidth; w.classList.add('nudge'); }
+    if (!m.took) return; // the leader just stretched their own lead
+    sfx.bell(false);
+    if (this.mode !== 'phone') return;
+    if (m.id === this.me) haptic('success');
+    else if (was && was.id === this.me) haptic('warning');
+  }
+
+  // Server: time's up, and here's who keeps the medal.
+  marathonOver(m) {
+    this.mara.set(m.eid, { eid: m.eid, id: m.id, len: m.len, done: true });
+    const w = this.hud && this.hud.querySelector(`.mara-stage[data-eid="${m.eid}"]`);
+    if (!w) return;
+    const p = m.id ? this.member(m.id) : null;
+    w.classList.add('result');
+    w.classList.toggle('mine', m.id === this.me);
+    w.querySelector('b').textContent = !m.id ? 'Nobody ran the marathon' : m.id === this.me ? 'The medal is yours!' : `${p ? p.name : 'Someone'} wins the medal!`;
+    w.querySelector('small').textContent = m.id ? `Longest word: ${m.len} letters. It goes on at the end of the round.` : 'No words, no medal.';
+    if (m.id) { sfx.bell(true); if (m.id === this.me && this.mode === 'phone') haptic('success'); }
+    setTimeout(() => w.remove(), 5000);
+  }
 
   // ---------- P-pa Monster ----------
   // The monster's face sits over its tile; every other tile leans away, the nearest ones most, and trembles.
@@ -692,7 +774,8 @@ export class Chaos {
     this.closeBanner();
     this.closeApproach();
     document.querySelectorAll('.chaos-tut, .flying-tile.rocket').forEach(x => x.remove());
-    this.hud && this.hud.querySelectorAll('.chaos-note, .wordle-stage').forEach(x => x.remove());
+    this.hud && this.hud.querySelectorAll('.chaos-note, .wordle-stage, .mara-stage, .set-help').forEach(x => x.remove());
+    document.querySelectorAll('.set-rules').forEach(x => x.remove());
   }
 
   // ---------- UI bits ----------
@@ -727,6 +810,7 @@ export class Chaos {
   }
 
   tutorial(type) {
+    if (type === 'set') { setRules(() => store.mark(tutKey('set'))); return; }
     const info = INFO[type];
     const t = document.createElement('div');
     t.className = 'chaos-tut';
@@ -962,6 +1046,27 @@ function drawCar(g, x, y, h, L) {
   g.textAlign = 'center';
   g.fillText('S', 0, -L * 0.22);
   g.restore();
+}
+
+// ---------- Set, explained fast ----------
+// The whole game on one card, with three sets and one that isn't. The clock keeps running, so it's short.
+function setRules(onClose) {
+  document.querySelectorAll('.set-rules').forEach(x => x.remove());
+  const row = (cards, ok, why) => `<div class="sr-row ${ok ? 'ok' : 'no'}"><div class="sr-cards">${cards.map(c => cardSVG(c)).join('')}</div><div class="sr-why"><b>${ok ? 'Set!' : 'Not a set'}</b><span>${why}</span></div></div>`;
+  const t = document.createElement('div');
+  t.className = 'chaos-tut set-rules';
+  t.style.setProperty('--c', INFO.set.color);
+  t.innerHTML = `<div class="chaos-tut-card pop-in">
+    <div class="tut-head"><span class="chaos-icon small">${UI.set}</span><div><div class="chaos-kicker">Ready, Set, CJ!</div><h2>How sets work</h2></div></div>
+    <p>Tap <b>3 cards</b>. Check four things: <b>how many</b>, <b>shape</b>, <b>color</b> and <b>fill</b>. Each one has to be <b>all the same</b> or <b>all different</b> across the three cards.</p>
+    ${row([[1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 0, 0]], true, 'Same shape, color and fill. The counts are 1, 2 and 3: all different.')}
+    ${row([[2, 0, 0, 1], [2, 1, 1, 1], [2, 2, 2, 1]], true, 'Same count and fill. Three different shapes, three different colors.')}
+    ${row([[1, 0, 0, 0], [2, 1, 1, 1], [3, 2, 2, 2]], true, 'Nothing matches at all: every one of the four is all different.')}
+    ${row([[1, 0, 0, 0], [1, 1, 0, 0], [1, 2, 1, 0]], false, 'Two pink and one green. Color is neither all the same nor all different.')}
+    <p class="small muted">Quick check: if two cards share something the third doesn't have, it isn't a set. A set clears those cards and the ones touching their sides.</p>
+    <button class="btn wide">Got it</button></div>`;
+  t.querySelector('button').onclick = () => { onClose && onClose(); t.remove(); };
+  document.body.appendChild(t);
 }
 
 // ---------- CJ's cards ----------

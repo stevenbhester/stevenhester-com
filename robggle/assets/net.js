@@ -30,7 +30,7 @@ const WS_URL = SERVER.replace(/^http/, 'ws') + '/ws';
 // Build number of this copy of the game. tools/publish_site.sh stamps it (the robggle repo's commit count);
 // 0 means a local, unpublished copy, which never asks anyone to update. ?build=N fakes one on localhost.
 export const BUILD = (() => {
-  const stamped = 23;
+  const stamped = 24;
   const q = new URLSearchParams(location.search).get('build');
   return location.hostname === 'localhost' && q ? +q : stamped;
 })();
@@ -150,7 +150,28 @@ export function native(msg) {
 }
 export const IN_APP = new URLSearchParams(location.search).has('app') || /RobggleApp/.test(navigator.userAgent);
 
+// This device's own settings (the gear button): kept on the device, never sent anywhere.
+//   music: 0-100, how loud the music is when this device plays it.
+//   haptics: 'full' | 'soft' | 'off'.
+//   show: how this device plays the end-of-round show: 'host' (whatever the host picks), a speed, or 'skip'.
+const PREF_DEFAULTS = { music: 100, haptics: 'full', show: 'host' };
+export const prefs = (() => {
+  try { return { ...PREF_DEFAULTS, ...JSON.parse(localStorage.getItem('rb:prefs') || '{}') }; } catch { return { ...PREF_DEFAULTS }; }
+})();
+export function setPref(k, v) {
+  prefs[k] = v;
+  try { localStorage.setItem('rb:prefs', JSON.stringify(prefs)); } catch {}
+}
+// Can this device buzz at all? (The iPhone app can; so can Android browsers. Safari on an iPhone can't.)
+export const CAN_BUZZ = IN_APP || typeof navigator.vibrate === 'function';
+
+// "Soft" keeps only the buzzes that mean something (a word counted, an error, a warning), each as the
+// lightest tap there is, and drops the small ticks.
 export function haptic(kind) {
-  if (IN_APP) native({ haptic: kind });
-  else if (navigator.vibrate && kind !== 'tick') navigator.vibrate(kind === 'success' ? 20 : kind === 'error' ? [30, 40, 30] : 10);
+  const level = prefs.haptics;
+  if (level === 'off') return;
+  const soft = level === 'soft';
+  if (soft && kind === 'tick') return;
+  if (IN_APP) native({ haptic: soft ? 'tick' : kind });
+  else if (navigator.vibrate && kind !== 'tick') navigator.vibrate(soft ? 6 : kind === 'success' ? 20 : kind === 'error' ? [30, 40, 30] : 10);
 }

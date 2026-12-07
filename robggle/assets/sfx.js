@@ -12,8 +12,17 @@ export function unlock() {
     master.gain.value = 0.5;
     master.connect(ctx.destination);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  // (An iPhone parks the sound as "interrupted" after a call or a trip to another app: wake that up too.)
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
+// Throw the sound engine away and build a new one: the "restart music" button. Call it from a tap.
+export function resetAudio() {
+  const old = ctx;
+  ctx = null; master = null;
+  try { old && old.close(); } catch {}
+  unlock();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
 window.addEventListener('pointerdown', unlock, { passive: true });
 window.addEventListener('keydown', unlock);
 
@@ -23,7 +32,7 @@ export function audioOut() { return ctx ? { ctx, master } : null; }
 
 export function audioReady() { return !!ctx && ctx.state === 'running'; }
 
-export function setMuted(v) { muted = v; if (v) import('./music.js?v=cdcfe2c-1795303748').then(m => m.stopMusic(0.3)); try { localStorage.setItem('rb:mute', v ? '1' : '0'); } catch {} }
+export function setMuted(v) { muted = v; if (v) import('./music.js?v=ba0ade7-1796604928').then(m => m.stopMusic(0.3)); try { localStorage.setItem('rb:mute', v ? '1' : '0'); } catch {} }
 export function isMuted() { return muted; }
 
 function tone(freq, { at = 0, dur = 0.12, type = 'sine', vol = 0.3, slide = 0, attack = 0.005 } = {}) {
@@ -213,6 +222,29 @@ export const sfx = {
   ice() {
     [[2637, 0], [3136, 0.09], [2349, 0.2], [2794, 0.34]].forEach(([f, at]) => tone(f, { at, dur: 0.09, type: 'sine', vol: 0.11 }));
     noise({ at: 0.02, dur: 0.12, vol: 0.06, freq: 6000 });
+  },
+  // The Marathon: one soft bell when the lead changes hands, and a proper ring (two strikes) for the medal.
+  bell(big) {
+    const strike = (at, vol) => {
+      tone(784, { at, dur: 1.1, type: 'sine', vol, attack: 0.004 });
+      tone(1568, { at, dur: 0.7, type: 'sine', vol: vol * 0.4, attack: 0.004 });
+      tone(2352, { at, dur: 0.4, type: 'triangle', vol: vol * 0.16, attack: 0.004 });
+    };
+    strike(0, big ? 0.2 : 0.13);
+    if (big) { strike(0.32, 0.2); tone(1047, { at: 0.64, dur: 1.2, type: 'sine', vol: 0.12, attack: 0.004 }); }
+  },
+  // Over-the-top trash talk: a soap-opera "dun dun DUNNN".
+  salty() {
+    [[196, 0, 0.16], [196, 0.2, 0.16], [147, 0.42, 0.7]].forEach(([f, at, dur]) => {
+      tone(f, { at, dur, type: 'sawtooth', vol: 0.12, attack: 0.01 });
+      tone(f / 2, { at, dur, type: 'square', vol: 0.06, attack: 0.01 });
+    });
+    noise({ at: 0.42, dur: 0.3, vol: 0.12, freq: 300 });
+  },
+  // Over-the-top kindness: a quick harp run up to a sparkle.
+  gush() {
+    [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(523 * 2 ** (s / 12), { at: i * 0.05, dur: 0.35, type: 'triangle', vol: 0.1, attack: 0.004 }));
+    tone(2093, { at: 0.4, dur: 0.6, type: 'sine', vol: 0.06, attack: 0.004 });
   },
   join() { tone(660, { dur: 0.08, type: 'triangle', vol: 0.2 }); tone(990, { at: 0.08, dur: 0.14, type: 'triangle', vol: 0.2 }); },
 };

@@ -1,11 +1,11 @@
 // Robggle client. One file drives three pages: /robggle/ (home), /robggle/game/ (screen), /robggle/join/ (controller).
-import { Conn, fnv, fetchLobbies, haptic, native, IN_APP, SERVER, BUILD, APP_BUILD, PID, fetchLatest } from './net.js?v=cdcfe2c-1795303748';
-import { makeBoard, tileText } from './board.js?v=cdcfe2c-1795303748';
-import { sfx, unlock, audioReady } from './sfx.js?v=cdcfe2c-1795303748';
-import { runReveal, chipHTML, confetti } from './reveal.js?v=cdcfe2c-1795303748';
-import { Chaos, INFO, bananaSVG, setBananaFill } from './chaos.js?v=cdcfe2c-1795303748';
-import { icon } from './icons.js?v=cdcfe2c-1795303748';
-import { startMusic, stopMusic, preloadMusic, startLobbyMusic, startResultsMusic, musicPlaying } from './music.js?v=cdcfe2c-1795303748';
+import { Conn, fnv, fetchLobbies, haptic, native, IN_APP, SERVER, BUILD, APP_BUILD, PID, fetchLatest, prefs, setPref, CAN_BUZZ } from './net.js?v=ba0ade7-1796604928';
+import { makeBoard, tileText } from './board.js?v=ba0ade7-1796604928';
+import { sfx, unlock, audioReady, resetAudio } from './sfx.js?v=ba0ade7-1796604928';
+import { runReveal, chipHTML, confetti } from './reveal.js?v=ba0ade7-1796604928';
+import { Chaos, INFO, bananaSVG, setBananaFill } from './chaos.js?v=ba0ade7-1796604928';
+import { icon } from './icons.js?v=ba0ade7-1796604928';
+import { startMusic, stopMusic, preloadMusic, startLobbyMusic, startResultsMusic, musicPlaying, setMusicVolume, resetMusic } from './music.js?v=ba0ade7-1796604928';
 
 const MODE = document.body.dataset.mode; // home | screen | join
 const $root = document.getElementById('root');
@@ -179,6 +179,7 @@ function onMsg(m) {
       store.set(MODE === 'screen' ? 'rb:screen' : 'rb:last', { code: m.code, token: m.you.token, at: Date.now() });
       if (MODE === 'join' && params.get('c') !== m.code) history.replaceState(null, '', `?c=${m.code}${IN_APP ? '&app=1' : ''}`);
       if (firstJoin) sfx.join();
+      S.audioSent = undefined; reportAudio();
       native({ inLobby: m.code });
       if (MODE !== 'screen') {
         // The app asks to send notifications the first time you join a game (iOS shows that once).
@@ -195,9 +196,12 @@ function onMsg(m) {
         const before = new Set(prev.members.map(x => x.id));
         if (m.members.some(x => !before.has(x.id) && x.role === 'player')) sfx.join();
       }
+      if (MODE === 'screen') setMusicVolume((m.tvMusic ?? 100) / 100);
       if (m.phase === 'lobby') { closeReveal(); closeVote(); renderLobby(); }
       else if (S.view === 'play') updatePlaySide();
       if (S.reveal) S.reveal.refreshActions();
+      syncMusic();
+      refreshSettings();
       checkBuild();
       if (m.phase === 'lobby') refreshLatest();
       break;
@@ -213,7 +217,11 @@ function onMsg(m) {
     case 'wordleWin': case 'wordleEnd': S.chaos && S.chaos.wordleOver(m); screenWordle(m); wordleParty(m); break;
     case 'naughty': screenNaughty(m); break;
     case 'bridge': screenBridge(m); break;
-    case 'challengeAck': if (S.play && S.play.fb) S.play.fb.textContent = `Challenge filed: ${m.w.toUpperCase()} goes to a vote after the round`; break;
+    case 'challengeAck': challengeAck(m); break;
+    case 'marathon': S.chaos && S.chaos.marathonLead(m); screenMarathon(m); break;
+    case 'marathonEnd': S.chaos && S.chaos.marathonOver(m); screenMarathon(m, true); break;
+    case 'tvMusic': if (S.st) S.st.tvMusic = m.v; if (MODE === 'screen') setMusicVolume(m.v / 100); refreshSettings(); break;
+    case 'fixMusic': if (MODE === 'screen') fixMusic(false); break;
     case 'bananaWin': {
       if (m.first) S.bananaSplit = [m.id];
       S.chaos && S.chaos.bananaWin(m);
@@ -276,6 +284,7 @@ function renderHome() {
   const last = store.get('rb:last');
   const recent = last && Date.now() - last.at < 3 * 3600e3 ? last : null;
   $root.innerHTML = `<div class="wrap stack roomy">
+    ${gearHTML('gear-corner')}
     <div class="center hero">${LOGO}</div>
     <section class="panel">
       <div class="panel-head">${icon('pencil')}<h3>Your name</h3></div>
@@ -294,6 +303,7 @@ function renderHome() {
     ${appUpdateHTML()}
     ${buildLine()}
   </div>`;
+  wireGear($root);
   const nameEl = $root.querySelector('#name');
   const getName = () => {
     const n = nameEl.value.trim();
@@ -333,9 +343,19 @@ function renderHome() {
 }
 
 // ---------------- LOBBY ----------------
-const CHAOS_LIST = ['sam', 'sleepover', 'robbert', 'set', 'leak', 'banana', 'monster', 'swap', 'climb', 'launch', 'wordle'];
+const CHAOS_LIST = ['sam', 'sleepover', 'robbert', 'set', 'leak', 'banana', 'monster', 'swap', 'climb', 'launch', 'wordle', 'marathon'];
 // These lean on each player's own words, so they sit out Pass the Pen.
-const COOP_SKIP = ['leak', 'climb', 'launch'];
+const COOP_SKIP = ['leak', 'climb', 'launch', 'marathon'];
+// How much Family Chaos a game gets, from one event to nearly wall to wall. 4 is how it always was.
+const CHAOS_LEVELS = { 1: 'Just one', 2: 'A little', 3: 'Some', 4: 'Lots', 5: 'Tons of chaos' };
+const CHAOS_LEVEL_NOTES = {
+  1: 'One event in the whole game.',
+  2: 'An event now and then, with long quiet stretches.',
+  3: 'A few events, with room to breathe between them.',
+  4: 'Something is going on a lot of the time.',
+  5: 'Nearly wall to wall: most of the game has an event running.',
+};
+const chaosLevel = s => (CHAOS_LEVELS[s.chaosLevel] ? +s.chaosLevel : 4);
 const BOT_LEVELS = [
   { key: 'tara', name: 'Tara', label: 'Very easy', pips: 1, color: '#3ee0b0' },
   { key: 'max', name: 'Max', label: 'Easy', pips: 2, color: '#5ab0ff' },
@@ -508,7 +528,7 @@ function settingsHTML() {
       s.handicap && s.mode !== 'coop' ? `<span class="info-chip mint">${icon('flag', 'sm')}Handicap</span>` : '',
       s.funAwards && s.mode !== 'coop' ? `<span class="info-chip mint">${icon('star', 'sm')}For-fun awards</span>` : '',
       s.noGuess ? `<span class="info-chip hot">${icon('book', 'sm')}Thou Shalt Not Guess</span>` : '',
-      s.chaos ? `<span class="info-chip hot">${icon('bolt', 'sm')}Family Chaos</span>` : '',
+      s.chaos ? `<span class="info-chip hot">${icon('bolt', 'sm')}Family Chaos: ${CHAOS_LEVELS[chaosLevel(s)]}</span>` : '',
     ].join('');
     const chaosList = s.chaos ? `<div class="chaos-chips">${types.filter(t => INFO[t] && (s.mode !== 'coop' || !COOP_SKIP.includes(t))).map(t => `<span class="chaos-chip" style="--c:${INFO[t].color}">${icon(t, 'sm')}${esc(INFO[t].title)}</span>`).join('')}</div>` : '';
     return `<div class="info-chips">${chips}</div>${chaosList}`;
@@ -516,6 +536,11 @@ function settingsHTML() {
   const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, l]) => `<button data-v="${v}" class="${+s[key] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const coop = s.mode === 'coop';
   const modePick = `<div class="mode-pick">${MODES.map(m => `<button class="mode-card ${(s.mode || 'versus') === m.key ? 'on' : ''}" data-mode="${m.key}"><span class="mode-ic">${icon(m.icon)}</span><b>${m.title}</b><small>${m.desc}</small></button>`).join('')}</div>`;
+  const lvl = chaosLevel(s);
+  const chaosAmount = s.chaos ? `<div class="setting-block chaos-amount"><div class="setting-label">${icon('bolt')}How much chaos<b class="range-val" data-chaos-name>${CHAOS_LEVELS[lvl]}</b></div>
+    <input class="range" type="range" min="1" max="5" step="1" value="${lvl}" data-chaos-level aria-label="How much chaos">
+    <div class="range-ends"><span>Just one</span><span>Tons of chaos</span></div>
+    <div class="hint-line" data-chaos-note>${CHAOS_LEVEL_NOTES[lvl]}</div></div>` : '';
   const chaosGrid = s.chaos ? `<div class="chaos-grid">${CHAOS_LIST.filter(t => !coop || !COOP_SKIP.includes(t)).map(t => {
     const on = types.includes(t);
     return `<button class="chaos-pick ${on ? 'on' : ''}" data-chaos="${t}" style="--c:${INFO[t].color}" aria-pressed="${on}">
@@ -534,6 +559,7 @@ function settingsHTML() {
     ${coop ? '' : toggleHTML('funAwards', !!s.funAwards, 'For-fun awards', 'Silly bonus categories after every round, each worth real points. Totally unfair, on purpose.', 'star')}
     ${toggleHTML('noGuess', !!s.noGuess, 'Thou Shalt Not Guess', 'Two wrong words in a row and you sit out for 5 seconds. Nuh-uh-uh!', 'book')}
     ${toggleHTML('chaos', !!s.chaos, 'Family Chaos', 'Surprise events from the family drop in mid-round.', 'bolt')}
+    ${chaosAmount}
     ${chaosGrid}
   </div>`;
 }
@@ -547,6 +573,16 @@ function wireSettings(scope) {
   scope.querySelectorAll('[data-toggle]').forEach(b => {
     b.onclick = () => { send({ [b.dataset.toggle]: !S.st.settings[b.dataset.toggle] }); haptic('tick'); };
   });
+  const lv = scope.querySelector('[data-chaos-level]');
+  if (lv) {
+    // Sliding only changes the words under it; the game's setting changes when the thumb lets go.
+    lv.oninput = () => {
+      scope.querySelector('[data-chaos-name]').textContent = CHAOS_LEVELS[lv.value];
+      scope.querySelector('[data-chaos-note]').textContent = CHAOS_LEVEL_NOTES[lv.value];
+      haptic('tick');
+    };
+    lv.onchange = () => send({ chaosLevel: +lv.value });
+  }
   scope.querySelectorAll('[data-chaos]').forEach(b => {
     b.onclick = () => {
       const cur = S.st.settings.chaosTypes || CHAOS_LIST;
@@ -603,7 +639,7 @@ function renderLobby() {
   $root.innerHTML = `<div class="wrap stack roomy">
     <header class="lobby-top">
       ${LOGO.replace('class="logo"', 'class="logo small"')}
-      <button class="code-badge" id="share">${icon('share', 'sm')}<span>${esc(S.code)}</span></button>
+      <span class="row"><button class="code-badge" id="share">${icon('share', 'sm')}<span>${esc(S.code)}</span></button>${gearHTML()}</span>
     </header>
     <section class="panel me-card">
       ${me ? `<button class="me-icon" id="pickIcon" aria-label="Pick your icon">${chipHTML(me, 'big')}<span class="me-icon-edit">${icon('pencil', 'sm')}</span></button>` : ''}
@@ -627,6 +663,7 @@ function renderLobby() {
   </div>`;
   document.scrollingElement.scrollTop = keepScroll;
   wireSettings($root);
+  wireGear($root);
   wireBots($root);
   wireInvite($root);
   $root.querySelectorAll('[data-ally]').forEach(b => { b.onclick = () => { S.conn.send({ t: 'alliance', id: b.dataset.ally || null }); haptic('tick'); }; });
@@ -690,6 +727,7 @@ function renderScreenLobby() {
       <div class="lobby-foot">
         ${isHost() && S.st.roundNo ? '<button class="link-btn" id="reset">Reset scores</button>' : ''}
         <button class="link-btn" id="newlobby">${icon('refresh', 'sm')}New lobby</button>
+        <button class="link-btn" data-gear>${icon('gear', 'sm')}Sound</button>
       </div>
       ${buildLine()}
     </div>
@@ -699,6 +737,7 @@ function renderScreenLobby() {
   if (side) side.scrollTop = keepSide;
   document.scrollingElement.scrollTop = keepPage;
   wireSettings($root);
+  wireGear($root);
   wireBots($root);
   const st = $root.querySelector('#start');
   if (st) st.onclick = () => { unlock(); S.conn.send({ t: 'start' }); };
@@ -738,7 +777,8 @@ function startRound(r) {
   scheduleMusic(r);
   S.mine = new Map(r.mine.map(x => [x.w, { pts: x.pts, via: x.via, from: x.from }]));
   S.ally = new Map(r.allyWords.map(a => [a.w, a]));
-  S.rejected = new Map((r.rejected || []).map(x => [x.w, { challenged: x.challenged, challengeable: true }]));
+  // challenged: true (you filed it), 'shared' (someone else filed it first; you're in on it), or false.
+  S.rejected = new Map((r.rejected || []).map(x => [x.w, { challenged: x.shared ? 'shared' : !!x.challenged, by: x.shared || null, challengeable: true }]));
   S.pending = new Map();
   clearLock();
   S.hashes = new Set([...r.hashes, ...(r.custom || [])]);
@@ -815,25 +855,132 @@ function tickClock() {
   step();
 }
 
-// The lobby tune: on the home screen and in the lobby until a round starts. Same rule as the round music: the
-// TV plays it, and phones only do when there's no TV in their game. (Browsers hold it until the first tap.)
-function lobbyMusic() {
-  const tvHere = S.view === 'lobby' && S.st && S.st.members.some(m => m.role === 'screen' && m.connected);
-  if (MODE !== 'screen' && tvHere) { if (musicPlaying() === 'lobby') stopMusic(0.8); return; }
-  startLobbyMusic();
+// ---------------- MUSIC ----------------
+// Who plays it: the TV, when there's one in the game and its sound is on. (A browser holds sound back until
+// someone clicks the page, so a TV nobody has clicked says so, and the phones play the music themselves
+// until it wakes up.) With no TV, every phone plays its own.
+const tvPlays = () => !!(S.st && S.st.members.some(m => m.role === 'screen' && m.connected && m.audio !== false));
+const musicIsMine = () => MODE === 'screen' || !tvPlays();
+// Puts the right track on for what this device is showing, or turns it off if the TV has it. Safe to call
+// any time: after a state change, after the first tap (which is what lets sound start), after a restart.
+function syncMusic() {
+  const v = S.view;
+  if (v === 'home' || v === 'lobby') {
+    if (v === 'lobby' && !musicIsMine()) { if (musicPlaying()) stopMusic(0.8); } else startLobbyMusic();
+  } else if (v === 'play' && S.round) {
+    if (!musicIsMine()) { if (musicPlaying()) stopMusic(0.8); return; }
+    if (S.ended || S.conn.now() < S.round.startAt) return; // the round's own timer starts it on GO
+    if (musicPlaying() !== 'round') startMusic(true);
+  } else if (v === 'results') {
+    if (!musicIsMine()) { if (musicPlaying()) stopMusic(1.2); } else if (musicPlaying() !== 'results') startResultsMusic();
+  }
 }
+const lobbyMusic = syncMusic;
+// The TV tells the game whether its sound is running.
+function reportAudio() {
+  if (MODE !== 'screen' || !S.conn || !S.you) return;
+  const ok = audioReady();
+  if (ok) document.getElementById('soundPrompt')?.remove(); // sound came on some other way (a restart from a phone)
+  if (ok === S.audioSent) return;
+  S.audioSent = ok;
+  S.conn.send({ t: 'audio', ok });
+}
+if (MODE === 'screen') setInterval(reportAudio, 2000);
 // The first tap or key press is what lets sound start, so try again right after it.
-['pointerdown', 'keydown'].forEach(n => addEventListener(n, () => setTimeout(() => { if (S.view === 'home' || S.view === 'lobby') lobbyMusic(); }, 60)));
+['pointerdown', 'keydown'].forEach(n => addEventListener(n, () => setTimeout(() => { reportAudio(); syncMusic(); }, 80)));
+// "Music not playing? Restart it": throw the sound engine away, build a new one, and put the right track
+// back on. From a phone it also tells the TV to do the same.
+function fixMusic(tellTv) {
+  resetAudio();
+  resetMusic();
+  if (MODE === 'screen') setMusicVolume(((S.st && S.st.tvMusic) ?? 100) / 100);
+  setTimeout(() => { reportAudio(); syncMusic(); }, 200);
+  if (tellTv && S.conn && S.st && S.st.members.some(m => m.role === 'screen' && m.connected)) S.conn.send({ t: 'tvCtl', fix: true });
+}
 
-// Music plays on the TV, or on phones when there's no TV in the game (six phones playing it would be a lot).
 function scheduleMusic(r) {
   clearTimeout(S.musicTimer);
   stopMusic(0.3);
-  const tvHere = S.st && S.st.members.some(m => m.role === 'screen' && m.connected);
-  if (MODE !== 'screen' && tvHere) return;
+  if (!musicIsMine()) return;
   preloadMusic('round');
   preloadMusic('results');
-  S.musicTimer = setTimeout(() => { if (S.round === r && !S.ended) startMusic(); }, Math.max(0, r.startAt - S.conn.now()));
+  S.musicTimer = setTimeout(() => { if (S.round === r && !S.ended && musicIsMine()) startMusic(); }, Math.max(0, r.startAt - S.conn.now()));
+}
+
+// ---------------- SETTINGS (the gear) ----------------
+// This device's own choices: how loud the music is, how strong the buzzes are, and how it plays the
+// end-of-round show. On the home screen, in the lobby, during a round and on the results.
+const gearHTML = (cls = '') => `<button class="icon-btn gear-btn ${cls}" data-gear aria-label="Settings">${icon('gear')}</button>`;
+function wireGear(scope) { scope.querySelectorAll('[data-gear]').forEach(b => { b.onclick = () => { openSettings(); haptic('tick'); }; }); }
+const SHOW_OPTS = [['host', 'Host'], ['0.5', '½×'], ['1', '1×'], ['2', '2×'], ['4', '4×'], ['skip', 'Skip']];
+const BUZZ_OPTS = [['off', 'Off'], ['soft', 'Soft'], ['full', 'Full']];
+let setSheet = null, tvMusicTimer = null;
+function openSettings() {
+  closeSettings();
+  setSheet = document.createElement('div');
+  setSheet.className = `set-sheet ${MODE === 'screen' ? 'tv' : ''}`;
+  setSheet.onclick = e => { if (e.target === setSheet) closeSettings(); };
+  // On the TV the card is read from across the room: grow it with the screen.
+  if (MODE === 'screen') setSheet.style.setProperty('--tvz', Math.max(1, Math.min(2.4, innerHeight / 560)).toFixed(2));
+  document.body.appendChild(setSheet);
+  drawSettings(true);
+}
+function closeSettings() { if (setSheet) { setSheet.remove(); setSheet = null; } }
+function refreshSettings() { if (setSheet && !setSheet._dragging) drawSettings(); }
+function drawSettings(first) {
+  const onTv = MODE === 'screen';
+  const tv = !onTv && S.st && S.st.members.find(m => m.role === 'screen' && m.connected);
+  const tvOn = !!tv && tv.audio !== false;
+  // The slider moves whichever music you can hear: the TV's (anyone may change it), or this device's own.
+  const shared = onTv || tvOn;
+  const vol = Math.round(shared ? ((S.st && S.st.tvMusic) ?? 100) : prefs.music);
+  const seg = (key, opts, cur) => `<div class="seg" data-pref="${key}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(cur) === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const where = onTv ? 'on this screen' : tvOn ? 'on the TV' : 'on this device';
+  const justFixed = setSheet._fixed && Date.now() - setSheet._fixed < 2400;
+  setSheet.innerHTML = `<div class="prefs-card ${first ? 'pop-in' : ''}">
+    <div class="panel-head">${icon('gear')}<h3>Settings</h3><button class="icon-btn" data-close aria-label="Close">${icon('x')}</button></div>
+    <div class="setting-block">
+      <div class="setting-label">${icon('music')}Music ${where}<b class="range-val" data-vol-val>${vol ? `${vol}%` : 'Off'}</b></div>
+      <input class="range" type="range" min="0" max="100" step="5" value="${vol}" data-vol aria-label="Music volume">
+      ${tvOn ? '<div class="hint-line">This changes the TV for everyone.</div>' : tv ? `<div class="hint-line">The TV's sound is off (it needs one click on its page), so your phone is playing the music for now.</div>` : ''}
+      <button class="btn small ghost wide with-ic" data-fix ${justFixed ? 'disabled' : ''}>${justFixed ? `${icon('check', 'sm')}Restarted${tv ? ' here and on the TV' : ''}` : `${icon('refresh', 'sm')}Music not playing? Restart it`}</button>
+    </div>
+    ${!onTv && CAN_BUZZ ? `<div class="setting-block"><div class="setting-label">${icon('buzz')}Buzzes</div>${seg('haptics', BUZZ_OPTS, prefs.haptics)}</div>` : ''}
+    <div class="setting-block">
+      <div class="setting-label">${icon('film')}End-of-round show</div>${seg('show', SHOW_OPTS, prefs.show)}
+      <div class="hint-line">${prefs.show === 'host' ? 'Plays at whatever speed the host picks. You can still change it while it plays.' : prefs.show === 'skip' ? 'Jumps straight to the final scores every round.' : `Always starts at ${SHOW_OPTS.find(o => o[0] === String(prefs.show))?.[1] || '1×'} here, whatever the host picks.`}</div>
+    </div>
+    <div class="hint-line small center">${shared && !onTv ? 'Buzzes and the show speed are just for this device.' : `These are just for this ${onTv ? 'screen' : 'device'}.`}</div>
+  </div>`;
+  setSheet.querySelector('[data-close]').onclick = closeSettings;
+  const range = setSheet.querySelector('[data-vol]');
+  const apply = () => {
+    const v = +range.value;
+    setSheet.querySelector('[data-vol-val]').textContent = v ? `${v}%` : 'Off';
+    if (shared) {
+      if (S.st) S.st.tvMusic = v;
+      if (onTv) setMusicVolume(v / 100);
+      clearTimeout(tvMusicTimer);
+      tvMusicTimer = setTimeout(() => S.conn && S.conn.send({ t: 'tvCtl', music: v }), 120);
+    } else { setPref('music', v); setMusicVolume(v / 100); }
+  };
+  range.oninput = () => { setSheet._dragging = true; apply(); };
+  range.onchange = () => { apply(); setSheet._dragging = false; };
+  const fix = setSheet.querySelector('[data-fix]');
+  fix.onclick = () => {
+    fixMusic(true);
+    haptic('success');
+    setSheet._fixed = Date.now();
+    drawSettings();
+    setTimeout(() => { if (setSheet) drawSettings(); }, 2500);
+  };
+  setSheet.querySelectorAll('[data-pref] button').forEach(b => {
+    b.onclick = () => {
+      setPref(b.parentElement.dataset.pref, b.dataset.v);
+      haptic(b.parentElement.dataset.pref === 'haptics' ? 'success' : 'tick');
+      drawSettings();
+    };
+  });
 }
 
 function endLocal() {
@@ -850,12 +997,13 @@ function endLocal() {
   if (S.play.cur) S.play.cur.innerHTML = `<span style="color:var(--sun)">${S.coop ? 'Pens down!' : 'Time!'}</span>`;
   if (S.coop && S.play.penEl) S.play.penEl.innerHTML = `<div class="pen-banner done">${icon('pencil')}<span>${S.coopEndReason === 'all' ? 'You found every word!' : 'Two quiet turns in a row. Pens down!'}</span></div>`;
   if (S.play.fb && [...S.rejected.values()].some(x => x.challenged)) S.play.fb.textContent = 'Challenges go to a family vote next…';
+  closeSettings();
 }
 
 function renderPlay() {
   const r = S.round;
   $root.innerHTML = `<div class="play ${S.coop ? 'coop' : ''}">
-    <div class="hud"><span class="score-pill">${icon(S.coop ? 'users' : 'star', 'sm')}<span id="score">0 pts</span></span><div class="timer" id="timer"><i id="bar"></i></div><span class="clock-wrap">${icon(S.coop ? 'pencil' : 'clock', 'sm')}<span class="clock" id="clock"></span></span></div>
+    <div class="hud"><span class="score-pill">${icon(S.coop ? 'users' : 'star', 'sm')}<span id="score">0 pts</span></span><div class="timer" id="timer"><i id="bar"></i></div><span class="clock-wrap">${icon(S.coop ? 'pencil' : 'clock', 'sm')}<span class="clock" id="clock"></span></span>${gearHTML('tiny')}</div>
     ${S.coop ? '<div id="pen" class="pen-zone"></div>' : ''}
     <div class="chaos-hud" id="chaosHud"></div>
     <div class="current" id="cur"></div>
@@ -871,6 +1019,7 @@ function renderPlay() {
     onWord: (w, path) => submit(w, path),
   });
   board.enabled = false;
+  wireGear($root);
   wirePointing(board);
   const host = $root.querySelector('#boardHost');
   host.appendChild(board.el);
@@ -930,13 +1079,15 @@ function submit(w, path) {
   if (known && !changed) {
     // Looks good locally: celebrate now, let the server confirm.
     const bonus = bridgeLocal(path, r.size);
-    S.mine.set(w, { pts: pointsFor(w) + bonus, via: S.ally.has(w) ? 'copy' : null, celebrated: true });
+    // Auntie JJ & Uncle T-Bone's Marathon doubles the extra a long word earns.
+    const mara = S.chaos && S.chaos.activeOf('marathon', msIntoRound()) ? pointsFor(w) - 1 : 0;
+    S.mine.set(w, { pts: pointsFor(w) + bonus + mara, via: S.ally.has(w) ? 'copy' : null, celebrated: true });
     board.result('ok');
     sfx.ok(w.length);
     haptic('success');
     const ally = S.ally.get(w);
-    fb.textContent = ally ? `Copied from ${member(ally.by)?.name || 'your ally'}` : pointsFor(w) >= 3 ? 'Nice one!' : '';
-    floatText(`+${pointsFor(w)}`);
+    fb.textContent = ally ? `Copied from ${member(ally.by)?.name || 'your ally'}` : mara ? `Marathon bonus: +${mara}!` : pointsFor(w) >= 3 ? 'Nice one!' : '';
+    floatText(`+${pointsFor(w) + mara}`);
     if (bonus) bridgeReaction(bonus);
     S.chaos && S.chaos.wordUsed(path);
     S.play.lastNew = w;
@@ -1101,7 +1252,7 @@ function wordResult(m) {
       board.result('ok');
       sfx.ok(m.w.length);
       haptic('success');
-      S.play.fb.textContent = pend ? `${m.w.toUpperCase()} counts${m.w.includes('z') ? '. Sweet dreams!' : '!'}` : '';
+      S.play.fb.textContent = pend ? `${m.w.toUpperCase()} counts${m.w.includes('z') ? '. Sweet dreams!' : '!'}` : m.mara ? `Marathon bonus: +${m.mara}!` : '';
       if (pend && S.chaos) S.chaos.wordUsed(pend.path);
       floatText(`+${m.pts - (m.bonus || 0)}`);
       if (m.bonus) bridgeReaction(m.bonus);
@@ -1122,12 +1273,14 @@ function wordResult(m) {
   if (m.reason === 'bad') {
     const x = S.rejected.get(m.w) || { challenged: false };
     x.challengeable = !!m.challengeable;
+    if (m.shared && !x.challenged) { x.challenged = 'shared'; x.by = m.shared; }
     S.rejected.set(m.w, x);
   }
   if (S.mine.has(m.w)) { S.mine.delete(m.w); }
   if (pend) { board.result('no'); sfx.bad(); }
   if (pend || m.reason !== 'robbert') S.play.fb.textContent = `${m.w.toUpperCase()} ${msgs[m.reason] || "didn't count"}`;
   if (m.lock > 0) S.play.fb.textContent = 'Two wrong in a row. Time-out!';
+  else if (m.reason === 'bad' && m.shared) S.play.fb.textContent = `${m.w.toUpperCase()} isn't in our dictionary, but ${member(m.shared)?.name || 'someone'} already challenged it: you're in on the vote`;
   renderWords(); updateScore();
 }
 
@@ -1143,7 +1296,7 @@ function allyWord(m) {
 function challenge(w) {
   const x = S.rejected.get(w);
   if (!x || x.challenged) return;
-  const used = [...S.rejected.values()].filter(y => y.challenged).length;
+  const used = [...S.rejected.values()].filter(y => y.challenged === true).length;
   if (used >= 3) return toast('Only 3 challenges per round');
   x.challenged = true;
   S.conn.send({ t: 'challenge', w });
@@ -1151,6 +1304,21 @@ function challenge(w) {
   haptic('success');
   renderWords();
 }
+// A word goes to the vote once, however many people entered it. Whoever asks first files it (and spends
+// one of their three); everyone else who entered it is in on it for free, and gets the points too if it passes.
+function challengeAck(m) {
+  if (m.shared) {
+    const x = (S.rejected && S.rejected.get(m.w)) || { challengeable: true };
+    x.challenged = 'shared'; x.by = m.shared;
+    S.rejected && S.rejected.set(m.w, x);
+    renderWords();
+  }
+  if (!S.play || !S.play.fb) return;
+  S.play.fb.textContent = m.shared
+    ? `${member(m.shared)?.name || 'Someone'} challenged ${m.w.toUpperCase()}: you entered it too, so you're in on the vote`
+    : `Challenge filed: ${m.w.toUpperCase()} goes to a vote after the round`;
+}
+const challengeTag = x => (x.challenged === 'shared' ? `<em>challenged by ${esc(member(x.by)?.name || 'someone')}</em>` : '<em>challenged</em>');
 
 // Tapping an ally's word shows where it is. Ally words arrive all the time and each one redraws the list, so
 // the tap is read from the list itself (finger down on a word, finger up close by) and not from the button,
@@ -1189,9 +1357,9 @@ function renderWords() {
     html += team.map(x => { const p = member(x.by); return `<span class="word team${newCls(x.w)}">${p ? chipHTML(p, 'tiny') : ''}${esc(x.w)}</span>`; }).join('');
     const rej = [...S.rejected].filter(([w]) => !S.team.has(w)).reverse().slice(0, 6);
     if (rej.length) {
-      const left = 3 - [...S.rejected.values()].filter(y => y.challenged).length;
+      const left = 3 - [...S.rejected.values()].filter(y => y.challenged === true).length;
       html += `<div class="list-head">${icon('gavel', 'sm')}Not in our dictionary <small>challenge it (${left} left) and everyone votes at the end</small></div>`;
-      html += rej.map(([w, x]) => `<span class="word rejected"><s>${esc(w)}</s>${x.challenged ? '<em>challenged</em>' : x.challengeable && left > 0 ? `<button class="challenge-btn" data-c="${esc(w)}">Challenge</button>` : ''}</span>`).join('');
+      html += rej.map(([w, x]) => `<span class="word rejected"><s>${esc(w)}</s>${x.challenged ? challengeTag(x) : x.challengeable && left > 0 ? `<button class="challenge-btn" data-c="${esc(w)}">Challenge</button>` : ''}</span>`).join('');
     }
     box.innerHTML = html;
     box.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => challenge(b.dataset.c); });
@@ -1218,9 +1386,9 @@ function renderWords() {
   }
   const rej = [...S.rejected].filter(([w]) => !S.mine.has(w)).reverse().slice(0, 6);
   if (rej.length) {
-    const left = 3 - [...S.rejected.values()].filter(y => y.challenged).length;
+    const left = 3 - [...S.rejected.values()].filter(y => y.challenged === true).length;
     html += `<div class="list-head">${icon('gavel', 'sm')}Not in our dictionary <small>challenge it (${left} left) and the family votes after the round</small></div>`;
-    html += rej.map(([w, x]) => `<span class="word rejected"><s>${esc(w)}</s>${x.challenged ? '<em>challenged</em>' : x.challengeable && left > 0 ? `<button class="challenge-btn" data-c="${esc(w)}">Challenge</button>` : ''}</span>`).join('');
+    html += rej.map(([w, x]) => `<span class="word rejected"><s>${esc(w)}</s>${x.challenged ? challengeTag(x) : x.challengeable && left > 0 ? `<button class="challenge-btn" data-c="${esc(w)}">Challenge</button>` : ''}</span>`).join('');
   }
   if (html !== box._html) { box.innerHTML = html; box._html = html; }
   wireAllyTaps(box);
@@ -1313,7 +1481,7 @@ function renderScreenPlay() {
   document.getElementById('scoreToasts')?.remove();
   $root.innerHTML = `<div class="screen">
     <div class="left">
-      <div class="row" style="width:min(80vmin,100%)"><div class="timer grow" id="timer"><i id="bar"></i></div><span class="clock" id="clock"></span></div>
+      <div class="row" style="width:min(80vmin,100%)"><div class="timer grow" id="timer"><i id="bar"></i></div><span class="clock" id="clock"></span>${gearHTML('tiny')}</div>
       <div class="board-wrap board-host" id="boardHost"></div>
       <div class="muted" style="font-size:2.4vmin">${r.size}×${r.size} · words of ${r.minLen}+ letters · join late at ${esc(joinURL(S.code).replace(/^https?:\/\//, ''))}</div>
     </div>
@@ -1323,6 +1491,7 @@ function renderScreenPlay() {
   const host = $root.querySelector('#boardHost');
   host.appendChild(board.el);
   S.play = { board, boardHost: host, chaosHud: $root.querySelector('#chaosHud'), bar: $root.querySelector('#bar'), clock: $root.querySelector('#clock'), timer: $root.querySelector('#timer'), countsEl: $root.querySelector('#counts'), bananaEl: $root.querySelector('#bananaPanel'), shown: {} };
+  wireGear($root);
   updatePlaySide();
   if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
 }
@@ -1344,11 +1513,14 @@ function updatePlaySide(bump) {
   const counts = S.st.counts || {};
   const ps = players().slice().sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0) || a.name.localeCompare(b.name));
   const el = S.play.countsEl;
+  // Whoever leads Auntie JJ & Uncle T-Bone's Marathon right now wears the medal in the list.
+  const maraEv = S.chaos && S.round && S.chaos.activeOf('marathon', S.conn.now() - S.round.startAt);
+  const maraLead = maraEv && S.chaos.mara.get(maraEv.id);
   el.innerHTML = ps.map(p => {
     const a = p.alliance && S.st.alliances.find(x => x.id === p.alliance);
     const n = counts[p.id] || 0;
     const changed = bump && S.play.shown[p.id] !== undefined && S.play.shown[p.id] !== n;
-    const split = (S.bananaSplit || []).includes(p.id) ? '<span class="split-badge small">Banana Split</span>' : '';
+    const split = ((S.bananaSplit || []).includes(p.id) ? '<span class="split-badge small">Banana Split</span>' : '') + (maraLead && maraLead.id === p.id ? `<span class="mara-tag">${icon('marathon', 'sm')}${maraLead.len} letters</span>` : '');
     return `<div class="screen-player" data-id="${p.id}" ${a ? `style="box-shadow:inset 4px 0 0 ${a.color}"` : ''}>${chipHTML(p, p.connected ? '' : 'off')}<span class="name">${esc(p.name)}${a ? `<br><span class="muted small" style="color:${a.color}">${esc(a.name)}</span>` : ''}${split}</span><span class="count ${changed ? 'bump' : ''}">${n}</span></div>`;
   }).join('');
   if (bump) ps.forEach(p => { const n = counts[p.id] || 0, was = S.play.shown[p.id]; if (was !== undefined && n > was) { sfx.ding(n); scoreToast(p, n); } });
@@ -1417,6 +1589,23 @@ function screenWordle(m) {
   setTimeout(() => t.remove(), 4500);
 }
 
+// The TV calls out a change of lead in the Marathon (who and how long, never the word), and who took the medal.
+function screenMarathon(m, over) {
+  if (MODE !== 'screen' || !S.play || S.view !== 'play') return;
+  updatePlaySide();
+  if (!over && !m.took) return;
+  const p = m.id && member(m.id);
+  document.querySelectorAll('.tv-callout.mara').forEach(x => x.remove());
+  const t = document.createElement('div');
+  t.className = 'tv-callout mara pop-in';
+  t.style.setProperty('--c', p ? p.color : '#4de8f0');
+  t.innerHTML = !m.id ? '<span>Nobody ran the Marathon. No medal this time.</span>'
+    : over ? `${p ? chipHTML(p) : ''}<span><b>${esc(p ? p.name : 'Someone')}</b> wins the Marathon Medal with <em>${m.len} letters</em>!</span>`
+    : `${p ? chipHTML(p) : ''}<span><b>${esc(p ? p.name : 'Someone')}</b> takes the Marathon lead: <em>${m.len} letters</em></span>`;
+  S.play.boardHost.appendChild(t);
+  setTimeout(() => t.remove(), over ? 4500 : 2800);
+}
+
 function screenBridge(m) {
   if (MODE !== 'screen' || !S.play || S.view !== 'play') return;
   const p = member(m.id);
@@ -1444,6 +1633,9 @@ function showVote(v) {
   const canVote = v.eligible.includes(me);
   const mine = v.by.includes(me);
   const names = v.by.map(id => member(id)).filter(Boolean);
+  // Everyone else who entered the same word: one vote covers them all, and none of them vote on it.
+  const also = (v.also || []).map(id => member(id)).filter(Boolean);
+  const inOnIt = also.some(p => p.id === me);
   voteEl = document.createElement('div');
   voteEl.className = `vote-overlay ${MODE === 'screen' ? 'tv' : 'phone'}`;
   voteEl.innerHTML = `<div class="vote-card pop-in">
@@ -1451,10 +1643,11 @@ function showVote(v) {
     <div class="vote-who">${names.map(p => chipHTML(p)).join('')}<span>${esc(names.map(p => p.name).join(' & '))} say${names.length === 1 ? 's' : ''}</span></div>
     <div class="vote-word" style="--n:${voteCols(v.w.length)}">${v.w.toUpperCase().split('').map(c => `<span>${c}</span>`).join('')}</div>
     <div class="muted">is a real word. Should it count?</div>
+    ${also.length ? `<div class="vote-also">${also.map(p => chipHTML(p, 'tiny')).join('')}<span>${esc(also.map(p => (p.id === me ? 'You' : p.name)).join(', '))} entered it too. If it counts, it counts for all of them.</span></div>` : ''}
     <div class="vote-board"></div>
     <div class="vote-bar"><i></i></div>
     <div class="vote-tally"><span class="yes">Yes <b>${v.yes}</b></span><span class="no">No <b>${v.no}</b></span></div>
-    ${canVote ? `<div class="row vote-btns"><button class="btn mint grow" data-v="1">It counts</button><button class="btn grow" style="background:var(--bad);box-shadow:0 5px 0 #a3203a" data-v="0">Nope</button></div>` : `<div class="muted center">${mine ? 'Your challenge. Waiting for the family…' : 'Waiting for votes…'}</div>`}
+    ${canVote ? `<div class="row vote-btns"><button class="btn mint grow" data-v="1">It counts</button><button class="btn grow" style="background:var(--bad);box-shadow:0 5px 0 #a3203a" data-v="0">Nope</button></div>` : `<div class="muted center">${mine ? 'Your challenge. Waiting for the family…' : inOnIt ? 'You entered it too, so you sit this vote out. Waiting for the family…' : 'Waiting for votes…'}</div>`}
   </div>`;
   document.body.appendChild(voteEl);
   const b = makeBoard(v.tiles, v.size);
@@ -1489,7 +1682,8 @@ function voteResult(m) {
   if (!voteEl || voteEl.dataset.id !== m.id) return;
   const s = document.createElement('div');
   s.className = `vote-stamp ${m.accepted ? 'ok' : 'no'}`;
-  s.textContent = m.accepted ? (m.auto ? 'Counts! (no one to object)' : 'It counts!') : 'Overruled';
+  const n = (m.credit || []).length;
+  s.textContent = m.accepted ? (m.auto ? 'Counts! (no one to object)' : n > 1 ? `It counts for all ${n}!` : 'It counts!') : 'Overruled';
   voteEl.querySelector('.vote-card').appendChild(s);
   voteEl.querySelectorAll('[data-v]').forEach(x => { x.disabled = true; });
   sfx.gavel();
@@ -1504,8 +1698,7 @@ function closeVote() {
 function showResults(R) {
   clearTimeout(S.musicTimer);
   // The post-game variant of the lobby tune, under the end card (TV, or phones when there's no TV in the game).
-  const tvHere = S.st && S.st.members.some(m => m.role === 'screen' && m.connected);
-  if (MODE === 'screen' || !tvHere) startResultsMusic(); else stopMusic(1.2);
+  if (musicIsMine()) startResultsMusic(); else stopMusic(1.2);
   if (S.reveal && S.reveal.no === R.no) return;
   closeReveal();
   closeVote();
@@ -1520,14 +1713,16 @@ function showResults(R) {
     onAgain: () => S.conn.send({ t: 'start' }),
     onLobby: () => S.conn.send({ t: 'lobby' }),
     control: msg => S.conn.send({ t: 'revealCtl', ...msg }),
-    attitude: kind => S.conn.send({ t: 'attitude', kind }),
+    attitude: (kind, o) => S.conn.send({ t: 'attitude', kind, ...(o || {}) }),
+    pref: () => prefs.show,
+    onSettings: openSettings,
     brag: w => S.conn.send({ t: 'brag', w }),
   });
   rv.no = R.no;
   S.reveal = rv;
   let skip = null;
   try { skip = sessionStorage.getItem('rb:skipShow'); sessionStorage.removeItem('rb:skipShow'); } catch {}
-  if (skip != null) rv.control({ skip: true }); // just reloaded for an update: they already watched it
+  if (skip != null) rv.skip(); // just reloaded for an update: they already watched it
 }
 
 function closeReveal() {
@@ -1553,7 +1748,7 @@ window.addEventListener('robggle:open', e => {
   if (!want) return;
   try { sessionStorage.setItem('rb:intro', '1'); } catch {}
   const freezeAt = location.hostname === 'localhost' && params.has('introAt') ? +params.get('introAt') : undefined;
-  import('./intro.js?v=cdcfe2c-1795303748').then(m => m.playIntro({ freezeAt })).catch(() => {});
+  import('./intro.js?v=ba0ade7-1796604928').then(m => m.playIntro({ freezeAt })).catch(() => {});
 })();
 
 if (MODE === 'home') renderLanding();

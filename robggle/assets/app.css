@@ -1201,3 +1201,139 @@ canvas.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-
 .app-popup-card p { margin: 0; color: var(--muted); line-height: 1.4; }
 .app-popup-ic { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--sun); color: #3a2a00; box-shadow: 0 4px 0 #b38f10; }
 .app-popup-ic .ic, .app-popup-ic svg { width: 30px; height: 30px; }
+
+/* =================== settings (the gear), sliders =================== */
+.icon-btn > svg { width: 22px; height: 22px; }
+.wrap.roomy { position: relative; }
+.gear-corner { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 2; }
+.lobby-top .row { gap: 8px; }
+.hud .gear-btn.tiny .ic, .gear-btn.tiny .ic { width: 16px; height: 16px; }
+.screen .gear-btn.tiny { width: 4.4vmin; height: 4.4vmin; opacity: 0.55; }
+.set-sheet { position: fixed; inset: 0; z-index: 95; display: grid; place-items: end center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); background: rgba(15, 8, 32, 0.8); animation: fadeIn 0.15s both; }
+.set-sheet.tv { place-items: center; }
+.set-sheet.tv .prefs-card { zoom: var(--tvz, 1); }
+.prefs-card { width: min(100%, 460px); max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 22px; background: #2a1651; border: 2px solid var(--sun); }
+.prefs-card .seg button { font-size: 14px; }
+.range-val { margin-left: auto; color: var(--ink); font-weight: 700; }
+.range { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
+.range::-webkit-slider-runnable-track { height: 12px; border-radius: 99px; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.range::-moz-range-track { height: 12px; border-radius: 99px; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 30px; margin-top: -9px; border-radius: 50%; background: var(--sun); border: 0; box-shadow: 0 3px 0 #b38f10, 0 4px 10px rgba(0, 0, 0, 0.4); }
+.range::-moz-range-thumb { width: 30px; height: 30px; border-radius: 50%; background: var(--sun); border: 0; box-shadow: 0 3px 0 #b38f10, 0 4px 10px rgba(0, 0, 0, 0.4); }
+.range-ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: -6px; }
+.chaos-amount { padding: 12px; border-radius: 16px; background: rgba(255, 138, 61, 0.08); border: 1px solid rgba(255, 138, 61, 0.3); }
+
+/* =================== end-of-round show: speed buttons on every device =================== */
+.speed-ctl .btn.small { padding: 7px 9px; font-size: 14px; }
+.speed-ctl .btn.small.hosted { outline: 2px dashed var(--sun); outline-offset: -3px; }
+.speed-ctl .ctl-gear { width: 34px; height: 34px; border-radius: 11px; }
+.reveal.tv .speed-ctl .btn.small { padding: 0.9vmin 1.4vmin; font-size: 2vmin; }
+.reveal.tv .speed-ctl .ctl-gear { width: 4.4vmin; height: 4.4vmin; }
+.reveal.phone.final-state .pg-title { padding: 0 34px; }
+
+/* =================== Auntie JJ & Uncle T-Bone Marathon =================== */
+.board.marathon-on { outline: 4px solid #4de8f0; outline-offset: 6px; border-radius: 12px; }
+.mara-stage { --pc: #4de8f0; display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border-radius: 18px; background: color-mix(in srgb, var(--pc) 14%, transparent); border: 2px solid color-mix(in srgb, var(--pc) 70%, transparent); animation: popIn 0.45s both; }
+.mara-medal { width: 46px; height: 46px; flex: none; transform-origin: 50% 10%; }
+.mara-medal svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.3)); }
+.mara-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mara-info b { font-size: 16px; line-height: 1.15; overflow-wrap: anywhere; }
+.mara-info small { color: var(--muted); font-size: 12px; }
+.mara-stage.nudge .mara-medal { animation: medalSwing 0.7s ease-out; }
+.mara-stage.mine { box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 25%, transparent), 0 0 24px color-mix(in srgb, var(--pc) 45%, transparent); }
+.mara-stage.result { border-color: var(--sun); background: rgba(255, 210, 63, 0.16); }
+@keyframes medalSwing { 0% { rotate: 0deg; } 20% { rotate: -18deg; } 45% { rotate: 14deg; } 70% { rotate: -7deg; } 100% { rotate: 0deg; } }
+.chaos-hud.tv .mara-stage { padding: 1.4vmin 1.8vmin; gap: 1.6vmin; }
+.chaos-hud.tv .mara-medal { width: 7vmin; height: 7vmin; }
+.chaos-hud.tv .mara-info b { font-size: 2.6vmin; }
+.chaos-hud.tv .mara-info small { font-size: 1.8vmin; }
+.mara-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: 99px; font-size: 13px; font-weight: 700; background: rgba(77, 232, 240, 0.2); color: #4de8f0; vertical-align: middle; }
+.wtag.mara { background: #4de8f0; color: #0b3140; }
+.tv-callout.mara { bottom: 16%; }
+/* the medal by the winner's tile on their tower, and its moment in the show */
+.tchip { position: relative; display: inline-flex; }
+.tmedal { position: absolute; left: 64%; top: 50%; width: 26px; height: 26px; translate: 0 -50%; z-index: 2; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.35)); transform-origin: 50% 0; }
+.tmedal svg { width: 100%; height: 100%; display: block; }
+.tmedal.drop { animation: medalDrop 0.8s cubic-bezier(0.2, 1.5, 0.4, 1) both, medalSwing 0.9s 0.8s ease-out; }
+@keyframes medalDrop { from { transform: translateY(-70px) scale(2.6); opacity: 0; } }
+.reveal.tv .tmedal { width: 3.8vmin; height: 3.8vmin; }
+.medal-card .medal-big { width: 88px; height: 88px; transform-origin: 50% 8%; animation: medalSwing 1.1s 0.2s ease-out; }
+.medal-card .medal-big svg { width: 100%; height: 100%; filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.3)); }
+.medal-who { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+.reveal.tv .medal-card .medal-big { width: 17vmin; height: 17vmin; }
+.reveal.tv .medal-who { font-size: 4.2vmin; }
+.reveal.tv .medal-card .muted { font-size: 2.4vmin; }
+
+/* =================== Ready, Set, CJ: "How do sets work?" =================== */
+.set-help { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; border: 2px solid var(--mint); background: rgba(62, 224, 176, 0.14); color: var(--ink); font-weight: 600; font-size: 14px; cursor: pointer; }
+.set-help svg { width: 18px; height: 18px; color: var(--mint); }
+.set-help:active { transform: scale(0.95); }
+.set-rules .chaos-tut-card { max-height: calc(100vh - 24px - env(safe-area-inset-top)); overflow-y: auto; gap: 7px; }
+.sr-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: rgba(62, 224, 176, 0.1); border: 1px solid rgba(62, 224, 176, 0.35); }
+.sr-row.no { background: rgba(255, 77, 109, 0.1); border-color: rgba(255, 77, 109, 0.4); }
+.sr-cards { display: flex; gap: 4px; flex: none; }
+.sr-cards svg { width: 34px; height: 46px; display: block; }
+.sr-why { display: flex; flex-direction: column; font-size: 13px; line-height: 1.25; min-width: 0; }
+.sr-why b { color: var(--mint); font-size: 14px; }
+.sr-row.no .sr-why b { color: var(--bad); }
+
+/* =================== challenges shared by everyone who entered the word =================== */
+.vote-also { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; font-size: 14px; color: var(--muted); }
+.vote-overlay.tv .vote-also { font-size: 2.1vmin; }
+
+/* =================== good / bad sport: hold to go over the top, slide to aim =================== */
+.attitude .btn { touch-action: none; position: relative; overflow: hidden; }
+.attitude .btn.charging::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.4); transform-origin: left; animation: charge 0.32s linear both; }
+@keyframes charge { from { transform: scaleX(0); } }
+.att-hint { margin-top: 8px; font-size: 13px; }
+.att-hint b { color: var(--ink); }
+.aim-wheel { --tone: var(--bad); position: fixed; inset: 0; z-index: 85; pointer-events: none; background: radial-gradient(circle at var(--x) var(--y), rgba(10, 5, 22, 0.45), rgba(10, 5, 22, 0.86) 62%); animation: fadeIn 0.15s both; }
+.aim-wheel.good { --tone: var(--mint); }
+.aim-wheel.out { opacity: 0; transition: opacity 0.18s; }
+.aw-ring { position: absolute; left: var(--x); top: var(--y); width: calc(var(--r) * 2); height: calc(var(--r) * 2); translate: -50% -50%; border-radius: 50%; border: 3px dashed color-mix(in srgb, var(--tone) 55%, transparent); animation: wmSpin 16s linear infinite; }
+.aw-hub { position: absolute; left: var(--x); top: var(--y); width: 60px; height: 60px; translate: -50% -50%; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.12); color: var(--muted); transition: scale 0.12s, background 0.12s; }
+.aw-hub svg { width: 28px; height: 28px; }
+.aw-hub.on { background: var(--tone); color: #1b1036; scale: 1.12; box-shadow: 0 0 24px 4px color-mix(in srgb, var(--tone) 60%, transparent); }
+.aw-opt { position: absolute; left: calc(var(--x) + var(--ox)); top: calc(var(--y) + var(--oy)); translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: scale 0.12s; animation: awIn 0.24s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes awIn { from { translate: calc(-50% - var(--ox)) calc(-50% - var(--oy)); opacity: 0; scale: 0.4; } }
+.aw-opt > span:last-child { max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: rgba(20, 10, 40, 0.85); }
+.aim-wheel.crowded .aw-opt > span:last-child { display: none; }
+.aw-opt.on { scale: 1.28; z-index: 2; }
+.aw-opt.on .chip { box-shadow: 0 0 0 4px #fff, 0 0 22px 6px var(--tone); }
+.aw-opt.on > span:last-child { display: block; background: var(--tone); color: #1b1036; }
+.aw-cap { position: absolute; left: var(--x); top: calc(var(--y) - var(--r) - 98px); translate: -50% 0; display: flex; flex-direction: column; align-items: center; white-space: nowrap; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); }
+.aw-cap small { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tone); }
+.aw-cap b { font-size: 26px; line-height: 1.1; }
+
+/* =================== what people say =================== */
+/* Phones: lines in the Trash talk section. Each one names who said it (and who it was aimed at). */
+.tl-body { min-width: 0; overflow-wrap: anywhere; }
+.talk-line b.tl-who { font-weight: 700; }
+.tl-at { display: inline-flex; align-items: center; gap: 3px; margin: 0 0.35em; font-weight: 700; vertical-align: baseline; }
+.tl-at svg { width: 1em; height: 1em; flex: none; opacity: 0.8; translate: 0 0.12em; }
+.tl-at i { font-style: normal; }
+.talk-line.intense { font-size: 15px; font-weight: 600; border: 2px solid var(--tc); animation: popIn 0.3s both, talkWobble 0.5s 0.3s; }
+.talk-line.intense.bad { --tc: var(--bad); background: rgba(255, 77, 109, 0.24); }
+.talk-line.intense.good { --tc: var(--mint); background: rgba(62, 224, 176, 0.22); }
+@keyframes talkWobble { 25% { rotate: -1.5deg; scale: 1.03; } 60% { rotate: 1.2deg; } }
+.tcol.talking .chip { animation: bump 0.4s; }
+.tcol.zinged .tower { animation: chopShake 0.3s 2; }
+.tcol.zinged .tchip { animation: zing 0.7s; }
+.tcol.hugged .tchip { animation: hug 0.8s; }
+@keyframes zing { 15% { rotate: -16deg; scale: 1.25; } 35% { rotate: 14deg; } 55% { rotate: -9deg; } 75% { rotate: 5deg; } }
+@keyframes hug { 30% { scale: 1.45; } 60% { scale: 0.95; } 80% { scale: 1.15; } }
+/* The TV: a panel under the scoreboard that takes whatever room is left. Every line wraps and is shown
+   whole; the script sizes the type (--tf) and drops the oldest lines so nothing is ever cut off. */
+.reveal.tv.final-state { grid-template-rows: minmax(0, 1fr); }
+.reveal.tv.final-state .score-col { align-self: stretch; max-height: none; min-height: 0; overflow: hidden; }
+.talk-panel { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 1vmin; padding: 1.4vmin; border-radius: 2vmin; background: var(--panel); border: 1px solid var(--panel-line); animation: fadeIn 0.3s both; }
+.talk-head { flex: none; display: flex; align-items: center; gap: 0.8vmin; font-size: max(12px, 1.7vmin); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.talk-head svg { width: 1.3em; height: 1.3em; color: var(--sun); }
+.talk-list { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 0.4em; font-size: var(--tf, 22px); }
+.talk-list .talk-line { flex: none; font-size: 1em; line-height: 1.22; padding: 0.38em 0.55em; border-radius: 0.6em; gap: 0.5em; }
+.talk-list .talk-line .chip { width: 1.5em; height: 1.5em; border-radius: 0.36em; font-size: 0.9em; margin-top: 0.05em; box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.3); }
+.talk-list .talk-line .chip.emo { font-size: 0.95em; }
+.talk-list .talk-line.intense { font-size: 1.06em; border-width: max(2px, 0.12em); }
+.talk-list .talk-line:not(.fresh) { animation: none; }
+/* The TV's "turn on sound" button moves out of the way of the talk panel during the end-of-round show. */
+body:has(.reveal.tv) .sound-prompt { right: auto; left: 2.5vmin; }
