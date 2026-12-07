@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Steven Hester</title>
-<meta name="description" content="Steven Hester works on insights, strategy, and growth at Riot Games, and builds small games like MusicGrid, Trickle Down and Frontiers Celestia. Take the quiz to find out how well you know him.">
+<meta name="description" content="Steven Hester works on insights, strategy, and growth at Riot Games, and builds small games like Last Mile, Lightbox, MusicGrid and Frontiers Celestia. Take the quiz to find out how well you know him.">
 <meta name="theme-color" content="#1f35c7">
 <meta property="og:title" content="Steven Hester">
 <meta property="og:description" content="Insights, strategy, and growth at Riot Games. Small games on the side. One quiz about Steven.">
@@ -348,6 +348,105 @@
   .lm-fig { margin: 0; border-radius: 22px; overflow: hidden; aspect-ratio: 5 / 4; background: #a8d98a; border: 6px solid #fffaf0; transform: rotate(1.2deg); box-shadow: 0 16px 34px -18px rgba(18, 21, 43, 0.55); }
   .lm-fig img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 37%; }
   .feature + .feature { margin-top: clamp(24px, 3.5vw, 44px); }
+
+  /* ---------- Project picker: small cards up top, one project open in the stage below ---------- */
+  .picker {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
+    margin: 0 0 clamp(18px, 2.6vw, 28px);
+  }
+  .pick {
+    --pk: var(--cobalt);
+    position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto;
+    column-gap: 12px; align-items: center; min-height: 84px; padding: 12px 14px 12px 12px; margin: 0;
+    border: 2px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink);
+    text-align: left; cursor: pointer;
+    box-shadow: 0 4px 0 var(--line);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  @media (hover: hover) { .pick:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--line); } }
+  .pick[aria-selected="true"] { border-color: var(--pk); box-shadow: 0 4px 0 var(--pk); transform: translateY(-2px); }
+  /* A little notch under the open card, pointing down at the stage. */
+  .pick[aria-selected="true"]::after {
+    content: ""; position: absolute; left: 50%; bottom: -13px; width: 14px; height: 14px; margin-left: -7px;
+    background: var(--pk); clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+  .pick-art {
+    grid-row: 1 / span 2; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px;
+    background: var(--pk-bg, var(--paper)); overflow: hidden;
+  }
+  .pick-art svg { display: block; width: 100%; height: 100%; }
+  .pick-name { align-self: end; font-size: 16px; font-weight: 800; font-stretch: 110%; line-height: 1.15; }
+  .pick-line { align-self: start; margin-top: 3px; font-size: 13px; line-height: 1.3; color: var(--muted); }
+  .pick-tag {
+    position: absolute; top: -9px; right: 10px; padding: 3px 7px; border-radius: 6px;
+    background: var(--sun); color: var(--sun-ink); font-size: 11px; font-weight: 800; line-height: 1.1;
+    box-shadow: 0 2px 0 var(--sun-deep); transform: rotate(4deg);
+  }
+  @media (max-width: 1040px) and (min-width: 701px) {
+    .pick { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; align-content: start; justify-items: start; row-gap: 8px; padding: 12px; }
+    .pick-art { grid-row: auto; width: 44px; height: 44px; }
+    .pick-name, .pick-line { align-self: start; }
+  }
+  /* Phones: a row you swipe sideways. */
+  @media (max-width: 700px) {
+    .picker {
+      display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+      margin-inline: calc(-1 * var(--gutter)); padding: 12px var(--gutter) 18px; scroll-padding-inline: var(--gutter);
+    }
+    .picker::-webkit-scrollbar { display: none; }
+    .pick { flex: 0 0 clamp(178px, 52vw, 220px); scroll-snap-align: start; min-height: 76px; }
+    .pick-art { width: 46px; height: 46px; }
+  }
+  .stage .feature[hidden] { display: none; }
+  .stage .feature + .feature { margin-top: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .stage .feature.entering { animation: stage-in 0.32s cubic-bezier(0.2, 0.8, 0.3, 1); }
+    @keyframes stage-in { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
+  }
+
+  /* ---------- Lightbox: cream paper, see-through shapes, a lit window ---------- */
+  .feature.lb {
+    --lb-ink: #3b3346; --lb-soft: #6c6477; --lb-coral: #ff7a59; --lb-coral-deep: #d95a3c;
+    --focus: var(--lb-coral);
+    border: 0; color: var(--lb-ink);
+    background:
+      radial-gradient(50% 60% at 96% 0%, rgba(116, 185, 255, 0.28), transparent 70%),
+      radial-gradient(45% 55% at 0% 100%, rgba(255, 213, 77, 0.3), transparent 70%),
+      linear-gradient(160deg, #fbf6ea 0%, #f3ead9 100%);
+    box-shadow: 0 20px 50px -24px rgba(59, 51, 70, 0.45), inset 0 0 0 1px rgba(59, 51, 70, 0.08);
+  }
+  .lb-eyebrow {
+    display: inline-block; margin-bottom: 16px; padding: 8px 11px 7px; border-radius: 6px;
+    font: 700 13px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.12em; text-transform: uppercase;
+    color: #fff; background: #4a7fd1; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 3px 0 #2f5ea8; transform: rotate(-1.5deg);
+  }
+  .feature.lb h3 { font-family: "Fredoka", "Archivo", system-ui, sans-serif; font-weight: 700; font-stretch: normal; letter-spacing: -0.02em; }
+  .feature.lb .sticker { background: var(--lb-coral); color: #fff; box-shadow: 0 0.14em 0 var(--lb-coral-deep); }
+  .feature.lb p { color: var(--lb-soft); font-family: "Nunito", "Archivo", system-ui, sans-serif; font-weight: 700; font-size: 19px; }
+  .lb-tag { display: block; margin-top: -6px; margin-bottom: 18px; font: 600 20px/1.2 "Fredoka", "Archivo", sans-serif; color: var(--lb-coral); }
+  .btn.lbb { background: var(--lb-coral); color: #fff; box-shadow: 0 5px 0 var(--lb-coral-deep); font-family: "Fredoka", "Archivo", sans-serif; font-weight: 600; font-size: 18px; border-radius: 999px; }
+  @media (hover: hover) { .btn.lbb:hover { box-shadow: 0 3px 0 var(--lb-coral-deep); } }
+  .feature.lb .link { color: var(--lb-ink); text-decoration-color: var(--lb-coral); }
+  .lb-fig { margin: 0; }
+  .lb-fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .lb-fig figcaption { margin-top: 10px; text-align: center; font: 700 15px/1.3 "Nunito", "Archivo", sans-serif; color: var(--lb-soft); }
+  .lb-shape { mix-blend-mode: multiply; }
+  @media (prefers-reduced-motion: no-preference) {
+    .feature.lb:not([hidden]) .lb-lit { animation: lb-light 0.5s ease both; animation-delay: calc(0.25s + var(--d) * 0.07s); }
+    .feature.lb:not([hidden]) .lb-shape { animation: lb-fade 0.7s ease both; animation-delay: calc(var(--d) * 0.18s); }
+    @keyframes lb-light { from { fill: #4a4358; } }
+    @keyframes lb-fade { from { opacity: 0; } }
+  }
+  @media (prefers-color-scheme: dark) {
+    .feature.lb {
+      --lb-ink: #fff1dc; --lb-soft: #d9cbb8;
+      background:
+        radial-gradient(50% 60% at 96% 0%, rgba(116, 185, 255, 0.16), transparent 70%),
+        radial-gradient(45% 55% at 0% 100%, rgba(255, 213, 77, 0.12), transparent 70%),
+        linear-gradient(160deg, #2b2632 0%, #1b1820 100%);
+      box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 241, 220, 0.08);
+    }
+  }
   @media (max-width: 560px) { .feature { padding: 26px 16px 22px; } }
   @media (min-width: 860px) {
     .feature { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
@@ -1095,107 +1194,107 @@
   <section class="projects">
     <div class="wrap">
       <h2>Things I made</h2>
+      <noscript><style>.stage .feature[hidden] { display: grid; } .stage .feature + .feature { margin-top: 32px; } .picker { display: none; }</style></noscript>
 
-      <article class="feature mg">
+      <div class="picker" role="tablist" aria-label="Pick a project to look at">
+        <button class="pick" type="button" role="tab" id="pick-last-mile" aria-controls="last-mile" aria-selected="true" tabindex="0" style="--pk: #ff7a59">
+          <span class="pick-art" aria-hidden="true"><svg viewBox="0 0 52 52"><rect width="52" height="52" fill="#f6eddc"/><rect y="34" width="52" height="18" fill="#596273"/><rect x="4" y="42" width="10" height="3" rx="1.5" fill="#fff" opacity=".5"/><rect x="22" y="42" width="10" height="3" rx="1.5" fill="#fff" opacity=".5"/><g transform="translate(9 17)"><rect x="0" y="4" width="34" height="20" rx="6" fill="#fffaf2" stroke="#3b3346" stroke-width="2"/><path d="M24 4h4a6 6 0 0 1 6 6v8a6 6 0 0 1-6 6h-4z" fill="#3b4a6b"/><rect x="6" y="9" width="12" height="10" rx="2.5" fill="#ff5d5d"/><circle cx="8" cy="25" r="3.5" fill="#2b2f38"/><circle cx="27" cy="25" r="3.5" fill="#2b2f38"/></g></svg></span>
+          <span class="pick-name">Last Mile</span>
+          <span class="pick-line">Delivery puzzle for iPhone</span><span class="pick-tag">playtesting</span>
+        </button>
+        <button class="pick" type="button" role="tab" id="pick-lightbox" aria-controls="lightbox" aria-selected="false" tabindex="-1" style="--pk: #4a7fd1">
+          <span class="pick-art" aria-hidden="true"><svg viewBox="0 0 52 52"><rect width="52" height="52" fill="#fbf6ea"/><circle cx="20" cy="21" r="13" fill="#ff8f70" style="mix-blend-mode:multiply"/><circle cx="32" cy="23" r="11.5" fill="#ffd54d" style="mix-blend-mode:multiply"/><rect x="9" y="29" width="34" height="12" rx="2" fill="#74b9ff" style="mix-blend-mode:multiply"/></svg></span>
+          <span class="pick-name">Lightbox</span>
+          <span class="pick-line">Picture puzzles in paper and glass</span><span class="pick-tag">new</span>
+        </button>
+        <button class="pick" type="button" role="tab" id="pick-celestia" aria-controls="celestia" aria-selected="false" tabindex="-1" style="--pk: #b9a3f0">
+          <span class="pick-art" aria-hidden="true"><svg viewBox="0 0 52 52"><defs><radialGradient id="pkCel" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#ffe0b8"/><stop offset=".55" stop-color="#ff9fb3"/><stop offset="1" stop-color="#7a4f9c"/></radialGradient></defs><rect width="52" height="52" fill="#241a35"/><circle cx="10" cy="11" r="1.2" fill="#fff1dc"/><circle cx="42" cy="9" r="1" fill="#fff1dc"/><circle cx="44" cy="40" r="1.2" fill="#fff1dc"/><circle cx="26" cy="27" r="13" fill="url(#pkCel)"/><ellipse cx="26" cy="28" rx="21" ry="5.5" fill="none" stroke="#ffc26b" stroke-width="2.2" transform="rotate(-14 26 28)"/></svg></span>
+          <span class="pick-name">Frontiers Celestia</span>
+          <span class="pick-line">A cozy homestead game</span>
+        </button>
+        <button class="pick" type="button" role="tab" id="pick-musicgrid" aria-controls="musicgrid" aria-selected="false" tabindex="-1" style="--pk: var(--cobalt)">
+          <span class="pick-art" aria-hidden="true"><svg viewBox="0 0 52 52"><rect width="52" height="52" fill="#1f35c7"/><g fill="#fff" opacity=".22"><rect x="9" y="9" width="10" height="10" rx="2.5"/><rect x="33" y="9" width="10" height="10" rx="2.5"/><rect x="21" y="21" width="10" height="10" rx="2.5"/><rect x="9" y="33" width="10" height="10" rx="2.5"/><rect x="21" y="33" width="10" height="10" rx="2.5"/></g><g fill="#ffcf3f"><rect x="21" y="9" width="10" height="10" rx="2.5"/><rect x="9" y="21" width="10" height="10" rx="2.5"/><rect x="33" y="21" width="10" height="10" rx="2.5"/><rect x="33" y="33" width="10" height="10" rx="2.5"/></g></svg></span>
+          <span class="pick-name">MusicGrid</span>
+          <span class="pick-line">Daily music trivia</span>
+        </button>
+        <button class="pick" type="button" role="tab" id="pick-trickle-down" aria-controls="trickle-down" aria-selected="false" tabindex="-1" style="--pk: var(--sun-deep)">
+          <span class="pick-art" aria-hidden="true"><svg viewBox="0 0 52 52"><rect width="52" height="52" fill="#fff3c4"/><circle cx="26" cy="27" r="16" fill="#d9a400"/><circle cx="26" cy="25" r="16" fill="#ffcf3f"/><circle cx="26" cy="25" r="11.5" fill="none" stroke="#d9a400" stroke-width="1.6"/><text x="26" y="31" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="900" font-size="16" fill="#2b2200">$</text></svg></span>
+          <span class="pick-name">Trickle Down</span>
+          <span class="pick-line">Daily fake-money trading</span><span class="pick-tag">beta</span>
+        </button>
+      </div>
+
+      <div class="stage">
+      <article class="feature flip lm" id="last-mile" role="tabpanel" aria-labelledby="pick-last-mile">
+        <svg class="lm-rubble" viewBox="0 0 120 39" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 20l14-4 13 5 16-6 14 5 18-4 14 5 17-5 14 4" stroke="#1d1f26" stroke-width="7" fill="none" stroke-linejoin="round"/>
+          <g fill="#6b7484"><path d="M8 6l10-2 3 8-10 3zM44 26l11-3 2 9-10 3zM78 5l10 2-2 9-10-2zM100 25l10 1-1 9-10-1z"/></g>
+        </svg>
+        <svg class="lm-van" viewBox="0 0 120 66" aria-hidden="true">
+          <rect x="14" y="0" width="22" height="10" rx="4" fill="#2b2f38"/><rect x="74" y="0" width="22" height="10" rx="4" fill="#2b2f38"/>
+          <rect x="14" y="56" width="22" height="10" rx="4" fill="#2b2f38"/><rect x="74" y="56" width="22" height="10" rx="4" fill="#2b2f38"/>
+          <rect x="6" y="5" width="106" height="56" rx="16" fill="#fffaf2"/>
+          <path d="M80 5h16a16 16 0 0 1 16 16v24a16 16 0 0 1-16 16H80z" fill="#3b4a6b"/>
+          <rect x="86" y="14" width="12" height="38" rx="6" fill="#9cc4ea"/>
+          <rect x="28" y="15" width="36" height="36" rx="8" fill="#ff5d5d"/><rect x="43" y="15" width="6" height="36" fill="rgba(255,255,255,.55)"/>
+        </svg>
         <div>
-          <h3>MusicGrid</h3>
-          <p>A daily music trivia game. Fill each square with a song that fits both its artist and its category, or sign in with Spotify to build a grid of your own.</p>
+          <span class="lm-eyebrow">a puzzle about parcels</span>
+          <h3>Last Mile <span class="sticker">playtesting</span></h3>
+          <span class="lm-tag">Plan the route. Burn the road.</span>
+          <p>A one-thumb delivery puzzle for iPhone. Only the top of the stack can go out, and the road breaks up behind the van, so you get one go at every street. There's a level you can play right on the page.</p>
           <div class="actions">
-            <a class="btn" href="https://musicgrid.stevenhester.com/" data-track="musicgrid-play">Play today's grid</a>
-            <a class="link" href="https://musicgrid.stevenhester.com/grid-builder/" data-track="musicgrid-builder">Build your own grid</a>
+            <a class="btn lm" href="https://testflight.apple.com/join/N3fXAUDN" target="_blank" rel="noopener" data-track="lastmile-testflight-home">Playtest on iPhone</a>
+            <a class="link" href="/last-mile/#play" data-track="lastmile-try">Try a level</a>
+            <a class="link" href="/last-mile/#notify" data-track="lastmile-notify">Get updates</a>
           </div>
         </div>
-
-        <figure class="sample" id="mg">
-          <div class="mg-board">
-          <p class="mg-how"><span class="mg-badge">Playable</span><span id="mgHow">Drag each song to the square that fits both its artist and its column.</span></p>
-          <div class="grid" id="mgGrid">
-            <div class="cell"></div>
-            <div class="cell col">Came out in the 2010s</div>
-            <div class="cell col">Longer than 3:30</div>
-            <div class="cell col">Has a chant of sounds, not words</div>
-            <div class="cell row">Kendrick Lamar</div>
-            <div class="cell slot" data-r="0" data-c="0"></div><div class="cell slot" data-r="0" data-c="1"></div><div class="cell slot" data-r="0" data-c="2"></div>
-            <div class="cell row">K/DA</div>
-            <div class="cell slot" data-r="1" data-c="0"></div><div class="cell slot" data-r="1" data-c="1"></div><div class="cell slot" data-r="1" data-c="2"></div>
-            <div class="cell row">The Vaccines</div>
-            <div class="cell slot" data-r="2" data-c="0"></div><div class="cell slot" data-r="2" data-c="1"></div><div class="cell slot" data-r="2" data-c="2"></div>
-          </div>
-          </div>
-          <div class="mg-play">
-          <div class="mg-msg info" id="mgMsg" role="status" aria-live="polite"></div>
-          <div class="crate">
-            <div class="crate-head">
-              <span>Songs to place: <b id="mgLeft">9</b></span>
-              <button class="mg-reset" type="button" id="mgReset">Start over</button>
-            </div>
-            <div class="mg-tray" id="mgTray"></div>
-          </div>
-          <p class="now-playing" id="nowPlaying" aria-live="polite" hidden></p>
-          </div>
+        <figure class="lm-fig">
+          <img src="/last-mile/media/plan.jpg" alt="A level of Last Mile: a route drawn round a block of houses in the colours of the packages it will deliver, with the queue on a conveyor belt below." loading="lazy" width="720" height="1560">
         </figure>
       </article>
 
-      <article class="feature flip td">
+      <article class="feature lb" id="lightbox" role="tabpanel" aria-labelledby="pick-lightbox" hidden>
         <div>
-          <h3>Trickle Down <span class="sticker">in beta</span></h3>
-          <p>A daily trading game: $100K of fake money, real stocks, ten times the drama. Hold a position for 24 hours and its move is multiplied by ten. A quarter of your gains goes to taxes, which hire lobbyists for a charity you pick. The lobbyists live in TrickleTown, on the back of your coin, and you run the town. Every quarter, the site's real ad money goes to the charities with the most lobbyists.</p>
+          <span class="lb-eyebrow">picture puzzles</span>
+          <h3>Lightbox <span class="sticker">new</span></h3>
+          <span class="lb-tag">Paper, glass, and no guessing.</span>
+          <p>Two picture-logic puzzles in one. In Overlap, see-through shapes are each on or off, and the numbers count how many of the shapes over a spot are on. Solve it and the abstract mess turns out to be a bear. In Stained Glass, light whole panes until every row and column adds up. Every puzzle can be finished by sure steps, and there's a new one each day.</p>
           <div class="actions">
-            <a class="btn sun" href="https://trickledown.stevenhester.com/" data-track="trickledown-beta">Try the beta</a>
+            <a class="btn lbb" href="/lightbox/" data-track="lightbox-play">Play in your browser</a>
           </div>
         </div>
-
-        <figure class="coin-fig">
-          <button class="coin-scene" type="button" id="coin" aria-label="A Trickle Down coin. The front shows two positions, NVDA at $40K and up, BTC at $35K and down, and a fan of bills for the $25K left to spend. Press to flip it to TrickleTown on the back.">
-            <div class="coin">
-              <div class="face front">
-                <svg class="bills" viewBox="0 0 100 100" aria-hidden="true">
-                  <defs><clipPath id="cashWedge"><path d="M4 50A46 46 0 0 1 50 4V26.5A23.5 23.5 0 0 0 26.5 50Z"/></clipPath></defs>
-                  <g clip-path="url(#cashWedge)">
-                  <g transform="translate(16 39) rotate(-64) scale(0.92)">
-                    <rect x="-14" y="-7" width="28" height="14" rx="1.6" fill="#e9f0dc" stroke="#3f6b36" stroke-width="1"/>
-                    <rect x="-11.6" y="-4.8" width="23.2" height="9.6" rx="0.8" fill="none" stroke="#3f6b36" stroke-width="0.45"/>
-                    <ellipse cx="0" cy="0" rx="3.6" ry="4.2" fill="#d3e2bd" stroke="#3f6b36" stroke-width="0.5"/>
-                    <text x="0" y="2.3" text-anchor="middle" font-size="6.2" font-weight="800" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">$</text>
-                    <text x="-9.4" y="-1.4" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
-                    <text x="9.4" y="3.6" text-anchor="end" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
-                  </g>
-                  <g transform="translate(23.5 27) rotate(-45) scale(0.92)">
-                    <rect x="-14" y="-7" width="28" height="14" rx="1.6" fill="#e9f0dc" stroke="#3f6b36" stroke-width="1"/>
-                    <rect x="-11.6" y="-4.8" width="23.2" height="9.6" rx="0.8" fill="none" stroke="#3f6b36" stroke-width="0.45"/>
-                    <ellipse cx="0" cy="0" rx="3.6" ry="4.2" fill="#d3e2bd" stroke="#3f6b36" stroke-width="0.5"/>
-                    <text x="0" y="2.3" text-anchor="middle" font-size="6.2" font-weight="800" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">$</text>
-                    <text x="-9.4" y="-1.4" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
-                    <text x="9.4" y="3.6" text-anchor="end" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
-                  </g>
-                  <g transform="translate(36 15.5) rotate(-26) scale(0.92)">
-                    <rect x="-14" y="-7" width="28" height="14" rx="1.6" fill="#e9f0dc" stroke="#3f6b36" stroke-width="1"/>
-                    <rect x="-11.6" y="-4.8" width="23.2" height="9.6" rx="0.8" fill="none" stroke="#3f6b36" stroke-width="0.45"/>
-                    <ellipse cx="0" cy="0" rx="3.6" ry="4.2" fill="#d3e2bd" stroke="#3f6b36" stroke-width="0.5"/>
-                    <text x="0" y="2.3" text-anchor="middle" font-size="6.2" font-weight="800" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">$</text>
-                    <text x="-9.4" y="-1.4" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
-                    <text x="9.4" y="3.6" text-anchor="end" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
-                  </g>
-                  </g>
-                </svg>
-                <span class="slice-tag" style="top:12%; right:2%">NVDA $40K</span>
-                <span class="slice-tag" style="bottom:8%; left:4%">BTC $35K</span>
-                <div class="label"><b>$25K</b><small>to spend</small></div>
-              </div>
-              <div class="face back">
-                <div class="town" aria-hidden="true">
-                  <span class="town-name">TrickleTown</span>
-                  <span class="town-row">🏛️ 🏥 🎰</span>
-                  <span class="town-row">🧍🧍🧍🧍🧍<span class="half">🧍</span></span>
-                </div>
-              </div>
-            </div>
-          </button>
-          <figcaption>The front is your portfolio. The back is the town your lobbyists live in.</figcaption>
+        <figure class="lb-fig">
+          <svg viewBox="0 0 640 440" role="img" aria-label="Two Lightbox puzzles. On the left, three see-through shapes on paper overlap, with numbers counting how many cover each spot. On the right, a stained-glass window with row and column counts, its lit panes making a heart.">
+            <g transform="rotate(-2.5 175 220)">
+              <rect x="30" y="52" width="292" height="330" rx="18" fill="#fffaf0" stroke="#e2d7c2" stroke-width="3"/>
+              <path d="M236 92l52 70h-104z" fill="none" stroke="#c9bda7" stroke-width="3" stroke-dasharray="7 7"/>
+              <circle cx="90" cy="320" r="28" fill="none" stroke="#c9bda7" stroke-width="3" stroke-dasharray="7 7"/>
+              <circle class="lb-shape" style="--d:0" cx="148" cy="172" r="84" fill="#ff8f70" opacity=".92"/>
+              <circle class="lb-shape" style="--d:1" cx="222" cy="194" r="70" fill="#ffd54d" opacity=".92"/>
+              <rect class="lb-shape" style="--d:2" x="76" y="232" width="214" height="82" rx="6" fill="#74b9ff" opacity=".92"/>
+              <g font-family="Fredoka, Archivo, sans-serif" font-weight="700" font-size="22" text-anchor="middle" fill="#3b3346">
+                <circle cx="108" cy="140" r="17" fill="#fffaf0"/><text x="108" y="148">1</text>
+                <circle cx="196" cy="190" r="17" fill="#fffaf0"/><text x="196" y="198">2</text>
+                <circle cx="264" cy="168" r="17" fill="#fffaf0"/><text x="264" y="176">1</text>
+                <circle cx="180" cy="246" r="17" fill="#fffaf0"/><text x="180" y="254">3</text>
+                <circle cx="252" cy="290" r="17" fill="#fffaf0"/><text x="252" y="298">1</text>
+                <circle cx="236" cy="138" r="15" fill="#fffaf0"/><text x="236" y="146">1</text>
+              </g>
+            </g>
+            <g transform="rotate(1.5 500 250)">
+              <path d="M362 400V150a140 120 0 0 1 280 0v250z" fill="#3b3346"/>
+              <path d="M374 392V152a128 108 0 0 1 256 0v240z" fill="#2b2533"/>
+              <g><rect x="402" y="150" width="40" height="40" fill="#4a4358"/><rect class="lb-lit" style="--d:0" x="442" y="150" width="40" height="40" fill="#ffd54d"/><rect x="482" y="150" width="40" height="40" fill="#4a4358"/><rect class="lb-lit" style="--d:1" x="522" y="150" width="40" height="40" fill="#ff6f9c"/><rect x="562" y="150" width="40" height="40" fill="#4a4358"/><rect class="lb-lit" style="--d:2" x="402" y="190" width="40" height="40" fill="#74b9ff"/><rect class="lb-lit" style="--d:3" x="442" y="190" width="40" height="40" fill="#ff6f9c"/><rect class="lb-lit" style="--d:4" x="482" y="190" width="40" height="40" fill="#ffb36b"/><rect class="lb-lit" style="--d:5" x="522" y="190" width="40" height="40" fill="#ff8f70"/><rect class="lb-lit" style="--d:6" x="562" y="190" width="40" height="40" fill="#ffd54d"/><rect class="lb-lit" style="--d:7" x="402" y="230" width="40" height="40" fill="#ffb36b"/><rect class="lb-lit" style="--d:8" x="442" y="230" width="40" height="40" fill="#ff8f70"/><rect class="lb-lit" style="--d:9" x="482" y="230" width="40" height="40" fill="#ffd54d"/><rect class="lb-lit" style="--d:10" x="522" y="230" width="40" height="40" fill="#74b9ff"/><rect class="lb-lit" style="--d:11" x="562" y="230" width="40" height="40" fill="#ff6f9c"/><rect x="402" y="270" width="40" height="40" fill="#4a4358"/><rect class="lb-lit" style="--d:12" x="442" y="270" width="40" height="40" fill="#74b9ff"/><rect class="lb-lit" style="--d:13" x="482" y="270" width="40" height="40" fill="#ff6f9c"/><rect class="lb-lit" style="--d:14" x="522" y="270" width="40" height="40" fill="#ffb36b"/><rect x="562" y="270" width="40" height="40" fill="#4a4358"/><rect x="402" y="310" width="40" height="40" fill="#4a4358"/><rect x="442" y="310" width="40" height="40" fill="#4a4358"/><rect class="lb-lit" style="--d:15" x="482" y="310" width="40" height="40" fill="#ff8f70"/><rect x="522" y="310" width="40" height="40" fill="#4a4358"/><rect x="562" y="310" width="40" height="40" fill="#4a4358"/></g>
+              <g stroke="#2b2533" stroke-width="5" stroke-linecap="round"><line x1="402" y1="150" x2="402" y2="350"/><line x1="442" y1="150" x2="442" y2="350"/><line x1="482" y1="150" x2="482" y2="350"/><line x1="522" y1="150" x2="522" y2="350"/><line x1="562" y1="150" x2="562" y2="350"/><line x1="602" y1="150" x2="602" y2="350"/><line x1="402" y1="150" x2="602" y2="150"/><line x1="402" y1="190" x2="602" y2="190"/><line x1="402" y1="230" x2="602" y2="230"/><line x1="402" y1="270" x2="602" y2="270"/><line x1="402" y1="310" x2="602" y2="310"/><line x1="402" y1="350" x2="602" y2="350"/></g>
+              <g font-family="Fredoka, Archivo, sans-serif" font-weight="700" font-size="21" text-anchor="middle" fill="#fff1dc"><text x="388" y="176">2</text><text x="388" y="216">5</text><text x="388" y="256">5</text><text x="388" y="296">3</text><text x="388" y="336">1</text><text x="422" y="138">2</text><text x="462" y="138">4</text><text x="502" y="138">4</text><text x="542" y="138">4</text><text x="582" y="138">2</text></g>
+            </g>
+          </svg>
+          <figcaption>Overlap on the left, Stained Glass on the right.</figcaption>
         </figure>
       </article>
 
-      <article class="feature celestia" id="celestia">
+      <article class="feature celestia" id="celestia" role="tabpanel" aria-labelledby="pick-celestia" hidden>
         <div class="cel-copy">
           <span class="cel-eyebrow">a cozy game about a little homestead</span>
           <h3>Frontiers <span class="cel-c">Celestia<span class="cel-dot">.</span></span></h3>
@@ -1321,34 +1420,109 @@
         </figure>
       </article>
 
-      <article class="feature flip lm" id="last-mile">
-        <svg class="lm-rubble" viewBox="0 0 120 39" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 20l14-4 13 5 16-6 14 5 18-4 14 5 17-5 14 4" stroke="#1d1f26" stroke-width="7" fill="none" stroke-linejoin="round"/>
-          <g fill="#6b7484"><path d="M8 6l10-2 3 8-10 3zM44 26l11-3 2 9-10 3zM78 5l10 2-2 9-10-2zM100 25l10 1-1 9-10-1z"/></g>
-        </svg>
-        <svg class="lm-van" viewBox="0 0 120 66" aria-hidden="true">
-          <rect x="14" y="0" width="22" height="10" rx="4" fill="#2b2f38"/><rect x="74" y="0" width="22" height="10" rx="4" fill="#2b2f38"/>
-          <rect x="14" y="56" width="22" height="10" rx="4" fill="#2b2f38"/><rect x="74" y="56" width="22" height="10" rx="4" fill="#2b2f38"/>
-          <rect x="6" y="5" width="106" height="56" rx="16" fill="#fffaf2"/>
-          <path d="M80 5h16a16 16 0 0 1 16 16v24a16 16 0 0 1-16 16H80z" fill="#3b4a6b"/>
-          <rect x="86" y="14" width="12" height="38" rx="6" fill="#9cc4ea"/>
-          <rect x="28" y="15" width="36" height="36" rx="8" fill="#ff5d5d"/><rect x="43" y="15" width="6" height="36" fill="rgba(255,255,255,.55)"/>
-        </svg>
+      <article class="feature mg" id="musicgrid" role="tabpanel" aria-labelledby="pick-musicgrid" hidden>
         <div>
-          <span class="lm-eyebrow">a puzzle about parcels</span>
-          <h3>Last Mile <span class="sticker">playtesting</span></h3>
-          <span class="lm-tag">Plan the route. Burn the road.</span>
-          <p>A one-thumb delivery puzzle for iPhone. Only the top of the stack can go out, and the road breaks up behind the van, so you get one go at every street. There's a level you can play right on the page.</p>
+          <h3>MusicGrid</h3>
+          <p>A daily music trivia game. Fill each square with a song that fits both its artist and its category, or sign in with Spotify to build a grid of your own.</p>
           <div class="actions">
-            <a class="btn lm" href="https://testflight.apple.com/join/N3fXAUDN" target="_blank" rel="noopener" data-track="lastmile-testflight-home">Playtest on iPhone</a>
-            <a class="link" href="/last-mile/#play" data-track="lastmile-try">Try a level</a>
-            <a class="link" href="/last-mile/#notify" data-track="lastmile-notify">Get updates</a>
+            <a class="btn" href="https://musicgrid.stevenhester.com/" data-track="musicgrid-play">Play today's grid</a>
+            <a class="link" href="https://musicgrid.stevenhester.com/grid-builder/" data-track="musicgrid-builder">Build your own grid</a>
           </div>
         </div>
-        <figure class="lm-fig">
-          <img src="/last-mile/media/plan.jpg" alt="A level of Last Mile: a route drawn round a block of houses in the colours of the packages it will deliver, with the queue on a conveyor belt below." loading="lazy" width="720" height="1560">
+
+        <figure class="sample" id="mg">
+          <div class="mg-board">
+          <p class="mg-how"><span class="mg-badge">Playable</span><span id="mgHow">Drag each song to the square that fits both its artist and its column.</span></p>
+          <div class="grid" id="mgGrid">
+            <div class="cell"></div>
+            <div class="cell col">Came out in the 2010s</div>
+            <div class="cell col">Longer than 3:30</div>
+            <div class="cell col">Has a chant of sounds, not words</div>
+            <div class="cell row">Kendrick Lamar</div>
+            <div class="cell slot" data-r="0" data-c="0"></div><div class="cell slot" data-r="0" data-c="1"></div><div class="cell slot" data-r="0" data-c="2"></div>
+            <div class="cell row">K/DA</div>
+            <div class="cell slot" data-r="1" data-c="0"></div><div class="cell slot" data-r="1" data-c="1"></div><div class="cell slot" data-r="1" data-c="2"></div>
+            <div class="cell row">The Vaccines</div>
+            <div class="cell slot" data-r="2" data-c="0"></div><div class="cell slot" data-r="2" data-c="1"></div><div class="cell slot" data-r="2" data-c="2"></div>
+          </div>
+          </div>
+          <div class="mg-play">
+          <div class="mg-msg info" id="mgMsg" role="status" aria-live="polite"></div>
+          <div class="crate">
+            <div class="crate-head">
+              <span>Songs to place: <b id="mgLeft">9</b></span>
+              <button class="mg-reset" type="button" id="mgReset">Start over</button>
+            </div>
+            <div class="mg-tray" id="mgTray"></div>
+          </div>
+          <p class="now-playing" id="nowPlaying" aria-live="polite" hidden></p>
+          </div>
         </figure>
       </article>
+
+      <article class="feature flip td" id="trickle-down" role="tabpanel" aria-labelledby="pick-trickle-down" hidden>
+        <div>
+          <h3>Trickle Down <span class="sticker">in beta</span></h3>
+          <p>A daily trading game: $100K of fake money, real stocks, ten times the drama. Hold a position for 24 hours and its move is multiplied by ten. A quarter of your gains goes to taxes, which hire lobbyists for a charity you pick. The lobbyists live in TrickleTown, on the back of your coin, and you run the town. Every quarter, the site's real ad money goes to the charities with the most lobbyists.</p>
+          <div class="actions">
+            <a class="btn sun" href="https://trickledown.stevenhester.com/" data-track="trickledown-beta">Try the beta</a>
+          </div>
+        </div>
+
+        <figure class="coin-fig">
+          <button class="coin-scene" type="button" id="coin" aria-label="A Trickle Down coin. The front shows two positions, NVDA at $40K and up, BTC at $35K and down, and a fan of bills for the $25K left to spend. Press to flip it to TrickleTown on the back.">
+            <div class="coin">
+              <div class="face front">
+                <svg class="bills" viewBox="0 0 100 100" aria-hidden="true">
+                  <defs><clipPath id="cashWedge"><path d="M4 50A46 46 0 0 1 50 4V26.5A23.5 23.5 0 0 0 26.5 50Z"/></clipPath></defs>
+                  <g clip-path="url(#cashWedge)">
+                  <g transform="translate(16 39) rotate(-64) scale(0.92)">
+                    <rect x="-14" y="-7" width="28" height="14" rx="1.6" fill="#e9f0dc" stroke="#3f6b36" stroke-width="1"/>
+                    <rect x="-11.6" y="-4.8" width="23.2" height="9.6" rx="0.8" fill="none" stroke="#3f6b36" stroke-width="0.45"/>
+                    <ellipse cx="0" cy="0" rx="3.6" ry="4.2" fill="#d3e2bd" stroke="#3f6b36" stroke-width="0.5"/>
+                    <text x="0" y="2.3" text-anchor="middle" font-size="6.2" font-weight="800" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">$</text>
+                    <text x="-9.4" y="-1.4" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
+                    <text x="9.4" y="3.6" text-anchor="end" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
+                  </g>
+                  <g transform="translate(23.5 27) rotate(-45) scale(0.92)">
+                    <rect x="-14" y="-7" width="28" height="14" rx="1.6" fill="#e9f0dc" stroke="#3f6b36" stroke-width="1"/>
+                    <rect x="-11.6" y="-4.8" width="23.2" height="9.6" rx="0.8" fill="none" stroke="#3f6b36" stroke-width="0.45"/>
+                    <ellipse cx="0" cy="0" rx="3.6" ry="4.2" fill="#d3e2bd" stroke="#3f6b36" stroke-width="0.5"/>
+                    <text x="0" y="2.3" text-anchor="middle" font-size="6.2" font-weight="800" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">$</text>
+                    <text x="-9.4" y="-1.4" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
+                    <text x="9.4" y="3.6" text-anchor="end" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
+                  </g>
+                  <g transform="translate(36 15.5) rotate(-26) scale(0.92)">
+                    <rect x="-14" y="-7" width="28" height="14" rx="1.6" fill="#e9f0dc" stroke="#3f6b36" stroke-width="1"/>
+                    <rect x="-11.6" y="-4.8" width="23.2" height="9.6" rx="0.8" fill="none" stroke="#3f6b36" stroke-width="0.45"/>
+                    <ellipse cx="0" cy="0" rx="3.6" ry="4.2" fill="#d3e2bd" stroke="#3f6b36" stroke-width="0.5"/>
+                    <text x="0" y="2.3" text-anchor="middle" font-size="6.2" font-weight="800" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">$</text>
+                    <text x="-9.4" y="-1.4" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
+                    <text x="9.4" y="3.6" text-anchor="end" font-size="2.8" font-weight="700" fill="#3f6b36" font-family="Archivo, system-ui, sans-serif">100</text>
+                  </g>
+                  </g>
+                </svg>
+                <span class="slice-tag" style="top:12%; right:2%">NVDA $40K</span>
+                <span class="slice-tag" style="bottom:8%; left:4%">BTC $35K</span>
+                <div class="label"><b>$25K</b><small>to spend</small></div>
+              </div>
+              <div class="face back">
+                <div class="town" aria-hidden="true">
+                  <span class="town-name">TrickleTown</span>
+                  <span class="town-row">🏛️ 🏥 🎰</span>
+                  <span class="town-row">🧍🧍🧍🧍🧍<span class="half">🧍</span></span>
+                </div>
+              </div>
+            </div>
+          </button>
+          <figcaption>The front is your portfolio. The back is the town your lobbyists live in.</figcaption>
+        </figure>
+      </article>
+
+
+
+
+      </div>
 
     </div>
   </section>
@@ -1622,6 +1796,53 @@
     const a = e.target.closest("a[data-track]");
     if (a) { track("link", a.dataset.track); flush(true); }
   });
+
+  /* ---------- Projects: pick a card, it opens in the stage ---------- */
+  (() => {
+    const picks = [...document.querySelectorAll(".picker .pick")];
+    if (!picks.length) return;
+    const panels = picks.map(p => document.getElementById(p.getAttribute("aria-controls")));
+    const stage = document.querySelector(".stage");
+    let current = -1;
+    function show(i, how = {}) {
+      if (i === current) return;
+      current = i;
+      picks.forEach((p, j) => {
+        const on = i === j;
+        p.setAttribute("aria-selected", on ? "true" : "false");
+        p.tabIndex = on ? 0 : -1;
+        panels[j].hidden = !on;
+        panels[j].classList.toggle("entering", on && !!how.animate);
+      });
+      if (how.focus) picks[i].focus();
+      picks[i].scrollIntoView({ block: "nearest", inline: "nearest", behavior: how.animate ? "smooth" : "auto" });
+      if (how.hash) history.replaceState(null, "", "#" + panels[i].id);
+      if (how.track) track("link", "project-" + panels[i].id);
+    }
+    picks.forEach((p, i) => p.addEventListener("click", () => {
+      show(i, { animate: true, hash: true, track: true });
+      if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: "start", behavior: "smooth" });
+    }));
+    panels.forEach(el => el.addEventListener("animationend", e => { if (e.target === el) el.classList.remove("entering"); }));
+    document.querySelector(".picker").addEventListener("keydown", e => {
+      const at = picks.indexOf(document.activeElement);
+      if (at < 0) return;
+      const n = picks.length;
+      const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: n - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      show((to + n) % n, { focus: true, animate: true, hash: true, track: true });
+    });
+    function fromHash(scroll) {
+      const i = panels.findIndex(el => "#" + el.id === location.hash);
+      if (i < 0) return false;
+      show(i);
+      if (scroll) document.querySelector(".projects").scrollIntoView({ block: "start" });
+      return true;
+    }
+    if (!fromHash(true)) show(0);
+    addEventListener("hashchange", () => fromHash(true));
+  })();
 
   /* ---------- Hero tiles: click to lock, shuffle the rest ---------- */
   const nameBoard = document.getElementById("name");
