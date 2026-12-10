@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wrong Legs</title>
-<script src="../qrcode.js?v=1796872248"></script>
-<script src="../shared.js?v=1796872248"></script>
-<script src="../audio/tracks.js?v=1796872248"></script>
+<script src="../qrcode.js?v=1796874791"></script>
+<script src="../shared.js?v=1796874791"></script>
+<script src="../audio/tracks.js?v=1796874791"></script>
 <style>
 :root {
   --ink: #1b1533; --paper: #fff6e5; --yellow: #ffd400; --red: #e5383b; --blue: #2b59ff; --pink: #ffd9dc; --sky: #d6e3ff;
@@ -183,7 +183,12 @@ body { background: var(--ink); color: var(--ink); font-family: var(--body); curs
 .rv-card.start { background: var(--paper); color: var(--ink); } .rv-card.start small { color: var(--red); }
 .rv-card.draw { flex-direction: row; align-items: baseline; gap: 1rem; padding: .5rem 1.4rem; }
 .rv-card.final { background: var(--yellow); color: var(--ink); } .rv-card.final small { color: var(--ink); } .rv-card.final b { font-family: var(--disp); text-transform: uppercase; font-size: 3.4rem; }
-.rv-foot { margin-top: auto; font-size: 1.3rem; opacity: .7; }
+.rv-foot { margin-top: auto; font-size: 1.5rem; font-weight: 700; color: var(--yellow); }
+.rv-left { position: relative; }
+.rv-fig { transition: height .5s, transform .5s; } .rv-fig.small { height: 30rem; transform: translateY(-5.5rem); }
+.rv-punch { position: absolute; left: 1.2rem; right: 1.2rem; bottom: 1.2rem; background: var(--ink); color: var(--paper); border-radius: 1rem; padding: 1rem 1.4rem; text-align: center; animation: pop .5s cubic-bezier(.3,1.6,.6,1) both; box-shadow: 0 .6rem 0 rgba(0,0,0,.25); }
+.rv-punch small { display: block; font-family: var(--disp); text-transform: uppercase; color: var(--yellow); font-size: 1.2rem; }
+.rv-punch b { display: block; font-size: 2rem; line-height: 1.1; } .rv-punch b.to { font-family: var(--disp); text-transform: uppercase; font-size: 2.8rem; color: var(--yellow); }
 
 /* champion and finale */
 .champ { background: var(--yellow); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4rem; padding: 5rem 7rem; }
@@ -370,20 +375,21 @@ setInterval(() => {
 
 // ---------- render ----------
 function render() {
-  const key = S.phase + '|' + S.round + '|' + S.step + '|' + (S.bout?.id || '');
+  const key = S.phase + '|' + S.round + '|' + S.step + '|' + (S.bout?.id || '') + '|' + (S.reveal?.n || '');
   const fresh = key !== lastKey; lastKey = key;
   const fn = { lobby: lobby, draw: draw, guess: guessP, reveal: revealP, write: write, build: build, intro: ring, vote: ring, mash: ring, result: ring, champ: champ, end: end }[S.phase];
   fn(fresh);
 }
 function shell(cls, html) { $('#app').innerHTML = `<div class="screen ${cls}">${html}${keys()}</div>`; }
 
+const howTo = () => S.mode === 'telephone' ? `<div><b>1 · Pass it on</b>Draw a part from a secret prompt. The next person guesses it. The next draws the guess.</div><div><b>2 · The reveal</b>See how “a pigeon detective” turned into “evil lettuce”. Tap your favorite moment.</div><div><b>3 · Fight</b>The finished creatures face off. Everyone votes.</div>` : `<div><b>1 · Draw</b>Three parts, separately. Nobody sees the whole thing.</div><div><b>2 · Build</b>Bolt other people's parts together and name it.</div><div><b>3 · Vote</b>Two creations, one question. Pick a side. Ties get settled by mashing your phone. Watch out for The House 🏠.</div>`;
 function lobby(fresh) {
   if (fresh) {
     const qr = qrcode(0, 'M'); qr.addData(S.join); qr.make();
     shell('lobby', `<div>
       <h1 class="disp">Wrong<br><em>Legs</em></h1>
       <div class="modecard" id="modecard"></div>
-      <div class="how"><div><b>1 · Draw</b>Three parts, separately. Nobody sees the whole thing.</div><div><b>2 · Build</b>Bolt other people's parts together and name it.</div><div><b>3 · Vote</b>Two creations, one question. Pick a side. Ties get settled by mashing your phone. Watch out for The House 🏠.</div></div>
+      <div class="how" id="how"></div>
       <div class="roster" id="roster"></div></div>
       <div class="marquee" id="marquee"></div>
       <div class="joincard"><div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div>
@@ -392,7 +398,7 @@ function lobby(fresh) {
     marquee();
   }
   const M = MODES[S.mode], mc = $('#modecard');
-  if (mc.dataset.m !== S.mode) { mc.dataset.m = S.mode; mc.innerHTML = `<span style="font-size:2.4rem">${M.icon}</span><span><span class="disp">${M.title}</span><br><small>${esc(M.blurb)}</small></span>`; if (!fresh) { $('#marquee').innerHTML = ''; marquee(); sfx.pop(); } }
+  if (mc.dataset.m !== S.mode) { mc.dataset.m = S.mode; $('#how').innerHTML = howTo(); mc.innerHTML = `<span style="font-size:2.4rem">${M.icon}</span><span><span class="disp">${M.title}</span><br><small>${esc(M.blurb)}</small></span>`; if (!fresh) { $('#marquee').innerHTML = ''; marquee(); sfx.pop(); } }
   const ps = players(), aud = S.players.filter(p => p.aud);
   const r = $('#roster'), sig = JSON.stringify(S.players.map(p => [p.id, p.online, p.emoji, p.id === S.hostId]));
   if (r.dataset.sig !== sig) { if (r.dataset.sig && S.players.length > JSON.parse(r.dataset.sig).length) sfx.pop(); r.dataset.sig = sig; r.innerHTML = ps.map(p => chip(p)).join('') + aud.map(p => chip(p)).join(''); }
@@ -459,26 +465,36 @@ function chainScreen(fresh, kind) {
   $('#waiting').innerHTML = waitingChips(players().map(p => p.id));
 }
 function guessP(fresh) { chainScreen(fresh, 'guess'); }
+let rv = null;
+// Lines for each guess, so the story doesn't sound like a list.
+const GUESS_SAY = [, (w, t) => `${w} took one look and said: ${t}.`, , (w, t) => `Then ${w} saw… ${t}.`, , (w, t) => `And ${w} named it: ${t}!`];
 function revealP(fresh) {
-  if (!fresh) { const n = $('#favs'); if (n) n.textContent = `${S.reveal.nfavs} favorite${S.reveal.nfavs === 1 ? '' : 's'} picked`; return; }
   const R = S.reveal, M = MODES[S.mode];
-  shell('reveal', `${bar()}<div class="rv-left"><div class="rv-fig" id="rvf"></div></div>
-    <div class="rv-right"><div class="kick disp">Chain ${R.n} of ${R.of}</div>
-      <div class="rv-card start"><small>It started as</small><b>${esc(R.prompt)}</b><span>${esc(R.owner)}'s secret prompt</span></div>
-      <div id="rvs"></div><div class="rv-foot" id="favs">Phones: tap your favorite moment</div></div>`);
-  const fig = partialEl([], 640); $('#rvf').append(fig);
-  say(`It started as: ${R.prompt}.`, { queue: false }); sfx.whoosh();
-  R.steps.forEach((x, i) => later((3000 + i * 3300) / S.speed, () => {
-    const by = esc(x.byName || 'Out of time');
+  if (fresh) {
+    shell('reveal', `${bar()}<div class="rv-left"><div class="rv-fig" id="rvf"></div><div class="rv-punch" id="rvp" hidden></div></div>
+      <div class="rv-right"><div class="kick disp">Chain ${R.n} of ${R.of}</div>
+        <div class="rv-card start"><small>It started as</small><b>${esc(R.prompt)}</b><span>${esc(R.owner)}'s secret prompt · ${esc(R.owner)} is telling this one</span></div>
+        <div id="rvs"></div><div class="rv-foot" id="favs">${esc(R.owner)}, tap Next on your phone</div></div>`);
+    rv = { n: 0, fig: partialEl([], 640) }; $('#rvf').append(rv.fig);
+    say(`${R.owner}'s secret prompt was: ${R.prompt}.`, { queue: false }); sfx.whoosh();
+  }
+  while (rv.n < R.steps.length) {
+    const i = rv.n++, x = R.steps[i], by = esc(x.byName || 'Out of time');
     if (x.kind === 'draw') {
-      const el = partEl(x.part, x.type, 640), old = fig.querySelector('.' + x.type); old.replaceWith(el); el.classList.add('rv-drop'); sfx.thud();
+      const el = partEl(x.part, x.type, 640), old = rv.fig.querySelector('.' + x.type); old.replaceWith(el); el.classList.add('rv-drop'); sfx.thud();
       $('#rvs').insertAdjacentHTML('beforeend', `<div class="rv-card draw"><small>${esc(M.parts[TYPES.indexOf(x.type)])}</small><span>drawn by ${by}</span></div>`);
     } else {
       $('#rvs').insertAdjacentHTML('beforeend', `<div class="rv-card ${i === 5 ? 'final' : 'guess'}"><small>${i === 5 ? 'Named by ' + by : by + ' guessed'}</small><b>“${esc(x.text)}”</b></div>`);
-      sfx.pop(); say(i === 5 ? `Its name: ${x.text}!` : `${x.byName || 'Someone'} guessed: ${x.text}.`);
+      sfx.pop(); say(x.carried ? `${x.byName || 'Someone'} ran out of time.` : GUESS_SAY[i](x.byName || 'Someone', x.text));
     }
-    if (i === 5) { fig.classList.add('live'); sfx.win(); }
-  }));
+    if (i === 5) {
+      // The punchline: where it started, where it ended up.
+      rv.fig.classList.add('live'); sfx.win();
+      const p = $('#rvp'); p.hidden = false; $('#rvf').classList.add('small'); p.innerHTML = `<small>From</small><b>${esc(R.prompt)}</b><small>to</small><b class="to">${esc(x.text)}</b>`;
+      say(`From ${R.prompt}… to ${x.text}.`);
+    }
+  }
+  $('#favs').textContent = R.shown >= 6 ? `Favorite moment? Tap it on your phone · ${R.nfavs} picked` : `${R.owner}, tap Next on your phone`;
 }
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -486,7 +502,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 function corner(f, s) {
   return `<div class="corner s${s}" id="c${s}"><div class="side-lbl">${s ? 'BLUE' : 'RED'}</div><div class="fw ${MODES[S.mode].row ? 'rowmode' : ''}" id="fw${s}"></div>
     <div class="bubble" id="b${s}"></div><div class="credits" id="cr${s}"></div><div class="voters" id="v${s}"></div>
-    <div class="plate"><div class="nm disp">${esc(f.name)}</div><div class="mv" id="own${s}">Maker revealed after the vote</div></div></div>`;
+    <div class="plate"><div class="nm disp">${esc(f.name)}</div><div class="mv" id="own${s}">${S.mode === 'telephone' ? 'Secret prompt revealed after the vote' : 'Maker revealed after the vote'}</div></div></div>`;
 }
 function ring(fresh) {
   const B = S.bout;
@@ -544,7 +560,7 @@ function result(B) {
     const who = id => id === 'house' ? S.house : P(id), M = MODES[S.mode];
     [0, 1].forEach(s => {
       const c = B.f[s].credits;
-      $('#own' + s).textContent = 'Built by ' + B.f[s].ownerName + (B.f[s].owner === 'house' ? ' 🏠' : '');
+      $('#own' + s).textContent = (S.mode === 'telephone' ? '' : 'Built by ') + B.f[s].ownerName + (B.f[s].owner === 'house' ? ' 🏠' : '');
       $('#cr' + s).innerHTML = `${s === w ? `<div class="disp" style="font-size:2rem;margin-bottom:.3rem">${esc(why)}</div>` : ''}
         ${TYPES.map((t, i) => `<div><b>${esc(M.parts[i].split(' ').pop())}</b>${esc(c[t])}</div>`).join('')}<div><b>Name</b>${esc(c.name)}</div>
         ${s === w ? `<div style="margin-top:.6rem">${Object.keys(B.gains).map(id => who(id) ? `<span class="gain">${esc(who(id).emoji)} +${B.gains[id]}</span>` : '').join('')}</div>` : ''}`;
@@ -567,7 +583,7 @@ function champ(fresh) {
   if (!fresh) return; const f = S.champ, r2 = S.round === 2;
   const M = MODES[S.mode];
   shell('champ', `<div id="cf"></div><div><div class="kick">Round ${S.round} champion</div><h1 class="disp">${esc(f.name)}</h1>
-    <p>Built by <b>${esc(f.ownerName)}</b> · ${f.wins} ${f.wins === 1 ? 'win' : 'wins'}<br>${TYPES.map((t, i) => `${esc(M.parts[i])} by ${esc(f.credits[t])}`).join(' · ')}</p>
+    <p>${S.mode === 'telephone' ? '' : 'Built by '}<b>${esc(f.ownerName)}</b> · ${f.wins} ${f.wins === 1 ? 'win' : 'wins'}<br>${TYPES.map((t, i) => `${esc(M.parts[i])} by ${esc(f.credits[t])}`).join(' · ')}</p>
     <p style="margin-top:2rem;font-weight:700">${S.mode === 'telephone' ? 'Final scores next.' : r2 ? 'Next: the title match against the round 1 champion. Double points.' : 'Round 2 next: draw spare parts, build again.'}</p></div>`);
   $('#cf').append(fighterEl(f, 700)); $('#cf .fighter').classList.add('live'); sfx.win();
   say(`Your round ${S.round} champion: ${f.name}!`);

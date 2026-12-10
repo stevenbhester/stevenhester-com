@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffd400">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Wrong Legs</title>
-<script src="shared.js?v=1796872248"></script>
+<script src="shared.js?v=1796874791"></script>
 <style>
 :root {
   --ink: #1b1533; --paper: #fff6e5; --yellow: #ffd400; --red: #e5383b; --blue: #2b59ff; --pink: #ffd9dc; --sky: #d6e3ff;
@@ -218,12 +218,14 @@ setInterval(() => {
   if (S.phase === 'draw' && !S.me.done && s <= 0 && !S.paused) submitDrawing();
 }, 250);
 function screen(html, after) { app.innerHTML = topBar() + html; wire(); after?.(); }
+// Who everyone's waiting on (a little friendly pressure).
+const stillGoing = () => { const w = S.players.filter(p => !p.aud && p.online && !p.done).map(p => p.name); return w.length ? `Waiting on ${w.slice(0, 3).join(', ')}${w.length > 3 ? ` and ${w.length - 3} more` : ''}…` : 'Everyone’s in!'; };
 const waitMsg = (big, small, emoji = '📺') => `<div class="center"><div class="big-emoji">${emoji}</div><h2 class="disp">${big}</h2>${small ? `<p class="muted">${small}</p>` : ''}</div>`;
 
 // ---------- render ----------
 function render() {
   const B = S.bout, m = S.me;
-  const k = [S.phase, S.round, S.step, B?.id, m.done, m.host, hostOpen, S.paused, B?.myVote, B?.mashSide, S.phase === 'lobby' ? JSON.stringify(S.players.map(p => [p.id, p.online, p.emoji])) + S.hostId + S.mode : '', S.reveal ? S.reveal.n + ':' + S.reveal.myFav : '', S.task?.id].join('|');
+  const k = [S.phase, S.round, S.step, B?.id, m.done, m.host, hostOpen, S.paused, B?.myVote, B?.mashSide, S.phase === 'lobby' ? JSON.stringify(S.players.map(p => [p.id, p.online, p.emoji])) + S.hostId + S.mode : '', S.reveal ? S.reveal.n + ':' + S.reveal.myFav + ':' + S.reveal.shown : '', S.task?.id, m.done && ['draw', 'guess', 'build'].includes(S.phase) ? stillGoing() : ''].join('|');
   if (k === key) return; const was = key.split('|')[0]; key = k;
   if (S.phase !== was) buzz(25);
   ({ lobby, draw, guess, reveal, write, build, intro: vote, vote, mash, result: watch, champ: watch, end })[S.phase]();
@@ -251,7 +253,7 @@ let D = null;
 function draw() {
   const t = S.task;
   if (!t) return screen(waitMsg('Sit this one out', "You joined mid-round. You'll be in from the next part.", '⏳'));
-  if (S.me.done) return screen(waitMsg('Nice parts', 'Waiting for the slowpokes. Look at the TV.', '✅'));
+  if (S.me.done) return screen(waitMsg(t.cue != null ? 'Passed along' : 'Nice parts', stillGoing(), t.cue != null ? '📞' : '✅'));
   const saved = store.get('wl:draft');
   D = { task: t, strokes: saved?.task === t.id ? saved.strokes : [], color: COLORS[0], w: 9, tool: 'p', cur: null, sent: false };
   const MD = MODES[S.mode];
@@ -304,24 +306,28 @@ function submitDrawing() {
 function guess() {
   const t = S.task;
   if (!t) return screen(waitMsg('Sit this one out', "You joined mid-chain. You'll be in the next game.", '⏳'));
-  if (S.me.done) return screen(waitMsg('Guess sent', 'Passing it along…', '📞'));
+  if (S.me.done) return screen(waitMsg('Passed along', stillGoing(), '📞'));
   screen(`<div class="prompt"><div class="disp">${t.last ? 'Name it' : 'What is it?'}</div><div class="hint">${t.last ? 'Your guess becomes its name when it fights.' : 'Guess what this is meant to be. The next person draws from your words.'}</div></div>
     <div class="preview" id="pv"></div>
     <div class="row" style="margin-top:8px"><input class="field grow" id="g" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="It's a…"><button class="btn" id="gs">Send</button></div>`, () => {
-    $('#pv').append(partialEl(t.parts, 500));
+    const fig = partialEl(t.parts.filter(Boolean), 500); fig.querySelectorAll('.blank').forEach(b => b.remove());
+    const n = t.parts.length; Object.assign(fig.style, { height: 'auto', aspectRatio: `4 / ${3 * n}`, width: `min(100%, ${(50 * 4 / (3 * n)).toFixed(1)}vh)`, margin: '0 auto' }); $('#pv').append(fig);
     const f = $('#g'); keep(f, 'guess' + t.id);
     const go = () => { const v = f.value.trim(); if (!v) return f.focus(); act('guess', { task: t.id, text: v }); buzz(15); };
     $('#gs').onclick = go; f.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
   });
 }
 function reveal() {
-  const R = S.reveal;
-  screen(`<div class="qbox"><small>Chain ${R.n} of ${R.of} · started as</small><div>${esc(R.prompt)}</div></div>
-    <b>Tap your favorite moment</b> <span class="muted">(+100 to whoever made it)</span>
-    <div class="steps" style="margin-top:8px">${R.steps.map((x, i) => `<button data-i="${i}" class="${R.myFav === i ? 'on' : ''}" ${!x.by || x.by === S.me.id ? 'disabled' : ''}>
+  const R = S.reveal, mine = R.ownerId === S.me.id, done = R.shown >= 6;
+  const next = mine && !done ? `<button class="btn wide" id="next" style="font-size:30px;padding:22px 0;margin-bottom:12px">${R.shown ? 'Next ▶' : 'Start the story ▶'}</button>
+    <p class="muted" style="text-align:center;margin:-4px 0 12px">You're telling this one. Take your time, let them laugh.</p>` : '';
+  screen(`<div class="qbox"><small>Chain ${R.n} of ${R.of} · ${mine ? 'your secret prompt' : esc(R.owner) + "'s secret prompt"}</small><div>${esc(R.prompt)}</div></div>${next}
+    ${done ? '<b>Tap your favorite moment</b> <span class="muted">(+100 to whoever made it)</span>' : mine ? '' : `<p class="muted">${esc(R.owner)} is telling this one. Watch the TV.</p>`}
+    <div class="steps" style="margin-top:8px">${R.steps.map((x, i) => `<button data-i="${i}" class="${R.myFav === i ? 'on' : ''}" ${!done || !x.by || x.by === S.me.id ? 'disabled' : ''}>
       ${x.kind === 'draw' ? `<canvas width="400" height="300" data-part="${x.part}"></canvas>` : ''}<span class="t">${x.kind === 'draw' ? MODES[S.mode].parts[TYPES.indexOf(x.type)] : '“' + esc(x.text) + '”'}<small>${x.by === S.me.id ? 'You' : esc(x.byName || 'Ran out of time')}</small></span>${R.myFav === i ? '⭐' : ''}</button>`).join('')}</div>`, () => {
     app.querySelectorAll('canvas[data-part]').forEach(c => getPart(c.dataset.part).then(s => paint(c, s)));
     app.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { act('fav', { i: +b.dataset.i }); buzz(10); });
+    if ($('#next')) $('#next').onclick = () => { act('next'); buzz(20); };
   });
 }
 
@@ -357,7 +363,7 @@ let pick = null;
 function build() {
   const h = S.hand, MD = MODES[S.mode];
   if (!h) return screen(waitMsg('Builders at work', 'Watch the TV. You can vote and throw things soon.', '🔧'));
-  if (S.me.done) return screen(waitMsg('Sent in', 'You’ll see it on the TV when its turn comes.', '💪'));
+  if (S.me.done) return screen(waitMsg('Sent in', stillGoing(), '💪'));
   if (!pick || pick.round !== S.round) pick = { round: S.round, head: 0, body: 0, legs: 0, name: 0 };
   const label = k => k === 'name' ? 'Name' : MD.parts[TYPES.indexOf(k)];
   screen(`<div class="prompt"><div class="disp">Build a ${MD.thing}</div><div class="hint">Swap parts with the arrows, then pick a name.</div></div>
@@ -407,8 +413,10 @@ function vote() {
   }
   if (S.phase === 'intro') return screen(`${qBox(B)}<p class="muted" style="text-align:center;margin-bottom:12px">Voting opens in a moment. Meanwhile:</p>${throwPad()}`, wireThrows);
   screen(`${qBox(B)}<div class="vote">${[0, 1].map(s => `<button class="s${s} ${B.myVote === s ? 'picked' : B.myVote != null ? 'dim' : ''}" data-v="${s}"><small>${s ? 'Blue' : 'Red'}</small><span class="disp">${esc(B.f[s].name)}</span></button>`).join('')}</div>
-    ${B.myVote != null ? '<p class="muted" style="text-align:center;margin-top:10px">Vote in. You can still switch.</p>' : ''}`, () => {
+    ${B.myVote != null ? '<p class="muted" style="text-align:center;margin-top:10px">Vote in. You can still switch.</p>' : ''}
+    ${B.myVote != null && S.mode === 'telephone' ? `<b style="display:block;margin-top:14px">Shout for ${esc(B.f[B.myVote].name)}</b><div class="shouts" style="margin-top:8px">${['Look at it!', 'No contest.', 'Trust me.', 'Yours looks scared.'].map(t => `<button data-shout="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}`, () => {
     app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { act('vote', { side: +b.dataset.v }); buzz(20); });
+    app.querySelectorAll('[data-shout]').forEach(b => b.onclick = () => { act('shout', { side: B.myVote, text: b.dataset.shout }); buzz(15); });
   });
 }
 function mash() {
