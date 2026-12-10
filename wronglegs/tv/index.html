@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wrong Legs</title>
+<script src="../qrcode.js?v=1796871584"></script>
+<script src="../shared.js?v=1796871584"></script>
+<script src="../audio/tracks.js?v=1796871584"></script>
+<style>
+:root {
+  --ink: #1b1533; --paper: #fff6e5; --yellow: #ffd400; --red: #e5383b; --blue: #2b59ff; --pink: #ffd9dc; --sky: #d6e3ff;
+  --disp: "Futura-CondensedExtraBold", "Futura Condensed ExtraBold", "Futura", Impact, "Roboto Condensed", sans-serif;
+  --body: "Avenir Next", "Avenir", -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: min(1.0417vw, 1.852vh);   /* 1rem = 20px on a 1920x1080 TV */
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--ink); color: var(--ink); font-family: var(--body); cursor: default; }
+#app { position: fixed; inset: 0; }
+.disp { font-family: var(--disp); text-transform: uppercase; letter-spacing: .01em; line-height: .9; }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
+
+/* top bar shown in every phase but the lobby */
+.bar { position: absolute; top: 0; left: 0; right: 0; height: 4.4rem; display: flex; align-items: center; gap: 1.4rem; padding: 0 2rem; color: var(--paper); z-index: 5; }
+.bar .logo { font-size: 2.2rem; color: var(--yellow); }
+.bar .join { font-size: 1.1rem; opacity: .85; }
+.bar .join b { font-family: var(--disp); font-size: 1.7rem; letter-spacing: .08em; color: var(--yellow); vertical-align: -.1rem; }
+.bar .grow { flex: 1; }
+.clock { width: 3.4rem; height: 3.4rem; position: relative; }
+.clock svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.clock circle { fill: none; stroke-width: 5; }
+.clock .bg { stroke: rgba(255,255,255,.15); }
+.clock .fg { stroke: var(--yellow); stroke-linecap: round; transition: stroke-dashoffset .25s linear; }
+.clock span { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--disp); font-size: 1.5rem; }
+.clock.low .fg { stroke: var(--red); } .clock.low span { color: #ff8f8f; }
+.paused-flag { font-family: var(--disp); font-size: 1.6rem; background: var(--yellow); color: var(--ink); padding: .35rem .9rem; border-radius: .3rem; }
+
+/* lobby: fight-poster yellow */
+.lobby { background: var(--yellow); display: grid; grid-template-columns: 1fr 16rem 34rem; gap: 2.5rem; padding: 3rem 3.5rem; }
+.lobby h1 { font-size: 10.5rem; }
+.lobby h1 em { font-style: normal; display: inline-block; transform: rotate(-4deg) translateY(.3rem); color: var(--red); }
+.lobby .tag { font-size: 1.6rem; margin-top: 1rem; font-weight: 600; max-width: 40rem; }
+.how { display: flex; gap: 1.2rem; margin-top: 2.2rem; }
+.how div { flex: 1; border-top: .35rem solid var(--ink); padding-top: .7rem; font-size: 1.15rem; line-height: 1.35; }
+.how b { display: block; font-family: var(--disp); font-size: 2rem; text-transform: uppercase; margin-bottom: .2rem; }
+.roster { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 2.2rem; align-content: flex-start; }
+.chip { display: flex; align-items: center; gap: .5rem; background: var(--paper); border: .2rem solid var(--ink); border-radius: 3rem; padding: .35rem 1.1rem .35rem .4rem; font-weight: 700; font-size: 1.35rem; animation: pop .35s cubic-bezier(.3,1.6,.6,1) both; }
+.chip .em { width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; }
+.chip.off { opacity: .4; }
+.chip .crown { font-size: 1rem; }
+.chip.aud { background: transparent; border-style: dashed; font-weight: 600; }
+.joincard { background: var(--ink); color: var(--paper); border-radius: 1.2rem; padding: 2.2rem; display: flex; flex-direction: column; align-items: center; text-align: center; align-self: start; }
+.joincard .qr { background: #fff; padding: 1rem; border-radius: .8rem; width: 17rem; height: 17rem; }
+.joincard .qr svg { width: 100%; height: 100%; display: block; }
+.joincard .lbl { margin-top: 1.4rem; font-size: 1.2rem; opacity: .8; }
+.joincard .url { font-size: 1.5rem; font-weight: 700; margin-top: .2rem; word-break: break-all; }
+.code { display: flex; gap: .5rem; margin-top: 1rem; }
+.code span { font-family: var(--disp); font-size: 5.4rem; background: var(--yellow); color: var(--ink); width: 5.2rem; padding: .6rem 0 .3rem; border-radius: .5rem; }
+.joincard .wait { margin-top: 1.6rem; font-size: 1.25rem; line-height: 1.4; color: var(--yellow); }
+.marquee { align-self: end; height: 36rem; margin-bottom: -3rem; display: flex; justify-content: center; align-items: flex-end; }
+.marquee .fighter.row { width: 16rem; margin-bottom: 6rem; }
+.marquee .fighter { height: 100%; }
+
+/* fighters: three stacked 4:3 parts */
+.fighter { position: relative; display: flex; flex-direction: column; aspect-ratio: 4 / 9; height: 100%; }
+.fighter .part { display: block; width: 100%; height: auto; flex: none; }
+.fighter.row { flex-direction: row; aspect-ratio: 4 / 1; height: auto; width: 100%; align-items: center; }
+.fighter.row .part { width: 33.34%; }
+.corner .fw.rowmode { top: auto; bottom: 11rem; height: auto; left: 2rem; right: 2rem; }
+.corner .fw.rowmode .fighter { height: auto; }
+.marquee .fighter.row, .champ .fighter.row { height: auto; width: 60rem; }
+.modecard { margin-top: 1.6rem; display: inline-flex; align-items: center; gap: 1rem; background: var(--ink); color: var(--yellow); border-radius: .8rem; padding: .7rem 1.3rem; }
+.modecard .disp { font-size: 2.4rem; } .modecard small { color: var(--paper); font-size: 1.2rem; font-weight: 600; }
+.fighter.live .head { transform-origin: 50% 95%; animation: bob 2.6s ease-in-out infinite; }
+.fighter.live .body { transform-origin: 50% 100%; animation: breathe 3.1s ease-in-out infinite; }
+.fighter.live .legs { transform-origin: 50% 0; animation: sway 1.9s ease-in-out infinite; }
+@keyframes bob { 50% { transform: rotate(3deg) translateY(.15rem); } }
+@keyframes breathe { 50% { transform: scale(1.025, .975); } }
+@keyframes sway { 0%, 100% { transform: skewX(-2deg); } 50% { transform: skewX(2deg); } }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } }
+
+/* phase panels */
+.phase { background: var(--ink); color: var(--paper); align-items: center; justify-content: center; text-align: center; padding: 6rem 4rem 3rem; }
+.phase .kick { font-family: var(--disp); color: var(--yellow); font-size: 2.2rem; text-transform: uppercase; }
+.phase h2 { font-size: 7.5rem; margin: .8rem 0 1.4rem; max-width: 80rem; }
+.phase h2 em { font-style: normal; color: var(--yellow); }
+.phase p.sub { font-size: 1.6rem; opacity: .85; max-width: 60rem; line-height: 1.4; }
+.dolls { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2rem; max-height: 26rem; margin: 2rem 0 1rem; align-items: flex-end; }
+.doll { display: flex; flex-direction: column; width: 6.5rem; gap: .3rem; }
+.doll i { display: block; border-radius: .6rem; border: .2rem dashed rgba(255,246,229,.4); aspect-ratio: 4/3; }
+.doll i.on { background: var(--yellow); border: .2rem solid var(--yellow); animation: throb 1s ease-in-out infinite alternate; }
+@keyframes throb { to { opacity: .55; } }
+.waiting { display: flex; flex-wrap: wrap; gap: .7rem; justify-content: center; margin-top: 2rem; max-width: 90rem; }
+.waiting .chip { color: var(--ink); }
+.waiting .chip.done { background: var(--yellow); }
+.waiting .chip .tick { font-weight: 900; }
+.belt { position: absolute; left: 0; right: 0; bottom: 2.5rem; height: 9rem; overflow: hidden; }
+.belt .track { display: flex; gap: 1.4rem; height: 100%; animation: belt 40s linear infinite; width: max-content; }
+.belt canvas { height: 100%; width: auto; background: var(--paper); border-radius: .6rem; }
+@keyframes belt { to { transform: translateX(-50%); } }
+
+/* the ring */
+.ring { background: var(--ink); }
+.event { position: absolute; left: 50%; top: 5.6rem; transform: translateX(-50%); width: 70rem; text-align: center; color: var(--paper); z-index: 4; transition: all .7s cubic-bezier(.5,0,.2,1); }
+.event small { font-family: var(--disp); font-size: 2.4rem; color: var(--yellow); text-transform: uppercase; letter-spacing: .04em; }
+.event h2 { font-size: 3.6rem; margin-top: .3rem; transition: font-size .7s cubic-bezier(.5,0,.2,1); }
+.event { border-radius: 1.2rem; padding: .6rem 1.5rem; }
+.event.big { top: 30vh; background: var(--ink); box-shadow: 0 0 0 100vmax rgba(27,21,51,.92); padding: 2rem 2.5rem; } .event.big h2 { font-size: 7.5rem; }
+.event .by { font-size: 1.2rem; opacity: .7; margin-top: .3rem; }
+.corner { position: absolute; top: 15.5rem; bottom: 1.6rem; width: calc(50% - 2.4rem); border-radius: 1.4rem; overflow: visible; }
+.corner.s0 { left: 1.6rem; background: var(--pink); }
+.corner.s1 { right: 1.6rem; background: var(--sky); }
+.corner .fw { position: absolute; bottom: 9rem; top: 1rem; }
+.corner.s0 .fw { left: 3rem; } .corner.s1 .fw { right: 3rem; }
+.corner .fw .fighter { height: 100%; }
+.corner .fw .part { opacity: 0; }
+.corner .fw.in .part { animation: drop .5s cubic-bezier(.4,0,.6,1.4) both; }
+.corner .fw.in .legs { animation-delay: 0s; } .corner .fw.in .body { animation-delay: .45s; } .corner .fw.in .head { animation-delay: .9s; }
+@keyframes drop { from { opacity: 0; transform: translateY(-60vh) rotate(-8deg); } 70% { opacity: 1; } to { opacity: 1; transform: none; } }
+.plate { position: absolute; left: 0; right: 0; bottom: 0; height: 8.6rem; padding: 1rem 2rem; color: var(--paper); border-radius: 0 0 1.4rem 1.4rem; }
+.s0 .plate { background: var(--red); } .s1 .plate { background: var(--blue); text-align: right; }
+.plate .nm { font-size: 3.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plate .mv { font-size: 1.35rem; margin-top: .35rem; font-weight: 600; }
+.plate .mv b { font-family: var(--disp); font-size: 1.5rem; text-transform: uppercase; letter-spacing: .03em; opacity: .8; margin-right: .3rem; }
+.plate, .corner .side-lbl { opacity: 0; transition: opacity .4s; }
+.corner.named .plate, .corner.named .side-lbl { opacity: 1; }
+.side-lbl { position: absolute; top: -2.4rem; font-family: var(--disp); font-size: 1.7rem; letter-spacing: .05em; }
+.s0 .side-lbl { left: 0; color: #ff8a8c; } .s1 .side-lbl { right: 0; color: #8aa6ff; }
+.bubble { position: absolute; top: 4rem; width: 25rem; background: #fff; border: .25rem solid var(--ink); border-radius: 1.2rem; padding: 1.3rem 1.6rem; font-size: 2rem; font-weight: 700; line-height: 1.2; opacity: 0; transform: scale(.6); transition: all .35s cubic-bezier(.3,1.5,.6,1); }
+.s0 .bubble { right: 2.2rem; transform-origin: 0 100%; } .s1 .bubble { left: 2.2rem; transform-origin: 100% 100%; }
+.bubble.show { opacity: 1; transform: none; }
+.bubble.typing { font-size: 3rem; letter-spacing: .3rem; }
+.bubble.typing span { animation: blink 1.2s infinite; } .bubble.typing span:nth-child(2) { animation-delay: .2s; } .bubble.typing span:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 50% { opacity: .2; } }
+.bubble .who { display: block; font-size: 1.1rem; font-weight: 600; opacity: .6; margin-top: .6rem; }
+.voters { position: absolute; bottom: 10rem; display: flex; flex-wrap: wrap; gap: .4rem; width: 24rem; }
+.s0 .voters { right: 2rem; justify-content: flex-end; } .s1 .voters { left: 2rem; }
+.voters span { font-size: 2.2rem; width: 3.4rem; height: 3.4rem; border-radius: 50%; display: grid; place-items: center; border: .2rem solid var(--ink); animation: pop .4s cubic-bezier(.3,1.6,.6,1) both; }
+.credits { position: absolute; top: 4rem; width: 26rem; font-size: 1.3rem; line-height: 1.55; opacity: 0; transition: opacity .5s 1s; }
+.s0 .credits { right: 2rem; } .s1 .credits { left: 2rem; }
+.credits b { font-family: var(--disp); text-transform: uppercase; font-size: 1.5rem; display: inline-block; width: 6rem; }
+.won .credits, .lost .credits { opacity: 1; }
+.gain { display: inline-block; font-family: var(--disp); font-size: 2rem; color: var(--ink); background: var(--yellow); padding: .2rem .6rem; border-radius: .3rem; margin: .2rem .3rem 0 0; animation: pop .4s cubic-bezier(.3,1.6,.6,1) both; }
+.vs { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-6deg); font-size: 9rem; color: var(--yellow); z-index: 3; -webkit-text-stroke: .35rem var(--ink); paint-order: stroke; }
+.center-msg { position: absolute; left: 50%; top: 66%; transform: translateX(-50%); text-align: center; z-index: 6; background: var(--yellow); color: var(--ink); padding: .5rem 1.6rem; border-radius: 3rem; display: flex; align-items: baseline; gap: 1rem; white-space: nowrap; }
+.center-msg .disp { font-size: 2.2rem; }
+.center-msg p { font-size: 1.25rem; font-weight: 700; }
+#mm { top: 50%; transform: translate(-50%, -50%); flex-direction: column; align-items: center; padding: 1.6rem 3rem; border-radius: 1.2rem; border: .4rem solid var(--ink); }
+#mm .disp { font-size: 6rem; }
+.won .fw { animation: lunge 1.2s cubic-bezier(.3,1.4,.5,1) both; z-index: 2; }
+.s1.won .fw { animation-name: lunge2; }
+@keyframes lunge { 30% { transform: translateX(12rem) rotate(6deg); } 60% { transform: translateX(3rem) scale(1.06); } to { transform: scale(1.06); } }
+@keyframes lunge2 { 30% { transform: translateX(-12rem) rotate(-6deg); } 60% { transform: translateX(-3rem) scale(1.06); } to { transform: scale(1.06); } }
+.lost .part.head { animation: fly1 1.4s .25s cubic-bezier(.3,.6,.6,1) both !important; }
+.lost .part.body { animation: fly2 1.4s .25s cubic-bezier(.3,.6,.6,1) both !important; }
+.lost .part.legs { animation: fly3 1.4s .25s cubic-bezier(.3,.6,.6,1) both !important; }
+@keyframes fly1 { 40% { transform: translate(-6rem, -14rem) rotate(-80deg); } to { transform: translate(-10rem, 30rem) rotate(-200deg); opacity: 1; } }
+@keyframes fly2 { 40% { transform: translate(8rem, -6rem) rotate(40deg); } to { transform: translate(12rem, 30rem) rotate(120deg); opacity: 1; } }
+@keyframes fly3 { 40% { transform: translate(-2rem, -10rem) rotate(20deg); } to { transform: translate(-3rem, 25rem) rotate(70deg); opacity: 1; } }
+.corner.lost { overflow: hidden; }
+.banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) rotate(-5deg); font-size: 11rem; color: var(--yellow); -webkit-text-stroke: .4rem var(--ink); paint-order: stroke; z-index: 7; white-space: nowrap; animation: slam .45s cubic-bezier(.3,1.5,.6,1) both; pointer-events: none; }
+@keyframes slam { from { transform: translate(-50%, -50%) rotate(-5deg) scale(3); opacity: 0; } }
+.tug { position: absolute; left: 8rem; right: 8rem; top: 13rem; height: 3rem; border-radius: 2rem; overflow: hidden; display: flex; border: .3rem solid var(--paper); z-index: 6; }
+.tug div { transition: flex-grow .15s; } .tug .a { background: var(--red); } .tug .b { background: var(--blue); }
+.thrown { position: absolute; font-size: 5rem; z-index: 8; pointer-events: none; }
+.splat { position: absolute; font-size: 4rem; z-index: 3; pointer-events: none; animation: fade 2.4s 1s forwards; }
+@keyframes fade { to { opacity: 0; } }
+.title-flag { position: absolute; left: 50%; top: 1rem; transform: translateX(-50%); font-family: var(--disp); color: var(--ink); background: var(--yellow); padding: .3rem 1rem; font-size: 1.6rem; border-radius: .3rem; z-index: 6; }
+
+/* telephone reveal */
+.reveal { background: var(--ink); color: var(--paper); display: grid; grid-template-columns: 1fr 1.15fr; gap: 3rem; padding: 6rem 4rem 2.5rem; }
+.rv-left { background: var(--pink); border-radius: 1.4rem; display: grid; place-items: center; padding: 1.5rem; }
+.rv-fig { height: 44rem; display: flex; justify-content: center; } .rv-fig .fighter { height: 100%; width: auto; }
+.rv-fig .fighter .blank { margin: 0; aspect-ratio: auto; height: 33.33%; }
+.fighter .blank { aspect-ratio: 4 / 3; border: .25rem dashed rgba(27,21,51,.25); border-radius: .8rem; margin: .3rem; }
+.rv-drop { animation: drop .5s cubic-bezier(.4,0,.6,1.4) both; }
+.rv-right { display: flex; flex-direction: column; gap: .8rem; overflow: hidden; }
+.rv-right .kick { color: var(--yellow); font-size: 2.2rem; }
+.rv-card { border-radius: 1rem; padding: .9rem 1.4rem; background: rgba(255,246,229,.08); animation: pop .4s cubic-bezier(.3,1.6,.6,1) both; display: flex; flex-direction: column; }
+.rv-card small { font-family: var(--disp); text-transform: uppercase; font-size: 1.4rem; color: var(--yellow); letter-spacing: .03em; }
+.rv-card b { font-size: 2.3rem; line-height: 1.15; } .rv-card span { font-size: 1.2rem; opacity: .75; }
+.rv-card.start { background: var(--paper); color: var(--ink); } .rv-card.start small { color: var(--red); }
+.rv-card.draw { flex-direction: row; align-items: baseline; gap: 1rem; padding: .5rem 1.4rem; }
+.rv-card.final { background: var(--yellow); color: var(--ink); } .rv-card.final small { color: var(--ink); } .rv-card.final b { font-family: var(--disp); text-transform: uppercase; font-size: 3.4rem; }
+.rv-foot { margin-top: auto; font-size: 1.3rem; opacity: .7; }
+
+/* champion and finale */
+.champ { background: var(--yellow); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4rem; padding: 5rem 7rem; }
+.champ .fighter { height: 52rem; }
+.champ h1 { font-size: 9rem; } .champ .kick { font-family: var(--disp); font-size: 2.6rem; color: var(--red); }
+.champ p { font-size: 1.6rem; margin-top: 1.2rem; line-height: 1.5; }
+.end { background: var(--paper); display: grid; grid-template-columns: 38rem 1fr; }
+.podium { background: var(--ink); color: var(--paper); padding: 6rem 2.6rem 2rem; overflow: hidden; }
+.podium h1 { font-size: 6rem; color: var(--yellow); }
+.podium ol { list-style: none; padding: 0; margin-top: 2rem; }
+.podium li { display: flex; align-items: center; gap: 1rem; font-size: 1.7rem; font-weight: 700; padding: .7rem 0; border-bottom: .1rem solid rgba(255,246,229,.15); animation: pop .5s both; }
+.podium li .em { width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center; }
+.podium li .grow { flex: 1; } .podium li .pts { font-family: var(--disp); font-size: 2.2rem; color: var(--yellow); }
+.podium li:first-child { font-size: 2.3rem; } .podium .again { margin-top: 2rem; font-size: 1.3rem; opacity: .8; line-height: 1.5; }
+.wall { padding: 6rem 2.5rem 2rem; overflow: hidden; }
+.wall h2 { font-size: 3.4rem; margin-bottom: 1.2rem; }
+.wall .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1.4rem; }
+.card { background: #fff; border: .2rem solid var(--ink); border-radius: .8rem; overflow: hidden; animation: pop .5s both; }
+.card .fighter { height: 20rem; width: auto; margin: .6rem auto 0; }
+.card .fighter.row { height: auto; width: 92%; margin: 7rem auto; }
+.card .cap { background: var(--ink); color: var(--paper); padding: .6rem .8rem; }
+.card .cap .disp { font-size: 1.6rem; color: var(--yellow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .cap small { font-size: .95rem; opacity: .75; }
+
+.hostkeys { position: absolute; right: 1.4rem; bottom: .8rem; color: rgba(255,246,229,.35); font-size: .9rem; z-index: 9; }
+.lobby .hostkeys, .champ .hostkeys, .end .hostkeys { color: rgba(27,21,51,.45); }
+.gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(27,21,51,.6); }
+.gate button { font-family: var(--disp); font-size: 3rem; text-transform: uppercase; background: var(--yellow); color: var(--ink); border: 0; border-radius: .8rem; padding: 1.4rem 3rem; cursor: pointer; }
+.offline { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); background: var(--red); color: #fff; padding: .6rem 1.2rem; border-radius: .5rem; font-weight: 700; z-index: 30; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="gate" id="gate"><button id="gatebtn">Open the doors</button></div>
+<script>
+// ---------- connection (Robggle-style: the TV opens a game, keeps its code across reloads) ----------
+const params = new URLSearchParams(location.search);
+let S = null, TV = null, es = null, lastKey = '', stage = null, muted = localStorage.getItem('wl:mute') === '1';
+async function boot() {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('wl:screen')); } catch {}
+  if (saved && !params.has('new')) { const r = await fetch(API + '/open?c=' + saved.code).then(r => r.json()).catch(() => ({})); if (!r.open) saved = null; }
+  if (!saved || params.has('new')) {
+    const r = await post('/create', {}).then(r => r.json());
+    saved = { code: r.code, tv: r.tv }; localStorage.setItem('wl:screen', JSON.stringify(saved));
+    if (params.has('new')) history.replaceState(null, '', '/tv');
+  }
+  TV = saved; window.CODE = saved.code; listen();
+}
+function listen() {
+  es?.close(); es = new EventSource(`${API}/events?c=${TV.code}&tv=${TV.tv}`);
+  es.addEventListener('state', e => { S = JSON.parse(e.data); S.at = Date.now(); window.MODE = S.mode; $('.offline')?.remove(); render(); music(); });
+  es.addEventListener('shout', e => showShout(JSON.parse(e.data)));
+  es.addEventListener('throw', e => throwAt(JSON.parse(e.data)));
+  es.addEventListener('mash', e => { if (S?.bout) { S.bout.mash = JSON.parse(e.data); updTug(); } });
+  es.addEventListener('gone', () => { localStorage.removeItem('wl:screen'); es.close(); boot(); });
+  es.onerror = () => { if (!$('.offline')) document.body.insertAdjacentHTML('beforeend', '<div class="offline">Reconnecting to the game…</div>'); };
+}
+const host = (act, b = {}) => post('/act', { code: TV.code, tv: TV.tv, act, ...b });
+
+// ---------- sound: synthesized, plus the announcer ----------
+let AC = null;
+function tone(f, d, type = 'sine', v = .2, slide = 0, delay = 0) {
+  if (muted || !AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + .05);
+}
+function noise(d, v = .3, delay = 0, hp = 800) {
+  if (muted || !AC) return; const t = AC.currentTime + delay, b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), a = b.getChannelData(0);
+  for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length) ** 2;
+  const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+  s.buffer = b; g.gain.value = v; s.connect(f).connect(g).connect(AC.destination); s.start(t);
+}
+const sfx = {
+  thud: (d = 0) => { tone(140, .35, 'sine', .5, -90, d); noise(.08, .25, d, 200); },
+  bell: () => [0, .32, .64].forEach(d => { tone(1320, 1.1, 'triangle', .18, 0, d); tone(2640, .6, 'sine', .06, 0, d); }),
+  tick: () => tone(1800, .04, 'square', .05),
+  pop: () => tone(520, .12, 'sine', .25, 500),
+  splat: () => { noise(.25, .35, 0, 300); tone(180, .2, 'sine', .3, -120); },
+  whoosh: () => noise(.5, .25, 0, 1500),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, 'square', .07, 0, i * .12)),
+  boom: () => { tone(90, .9, 'sine', .6, -60); noise(.6, .4, 0, 100); },
+  drum: s => { for (let i = 0; i < s * 14; i++) noise(.05, .12 + i / (s * 14) * .2, i / 14, 1200); }
+};
+// Music, like Robggle's: made in code (tools/make_music.py), looped seamlessly.
+const TRACKS = window.TRACKS || {};
+let bufs = {}, cur = null;
+async function music() {
+  if (!AC || !S) return;
+  const want = muted ? null : ['lobby', 'end'].includes(S.phase) ? 'lobby' : 'fight', level = ['intro', 'vote', 'mash', 'result'].includes(S.phase) ? .22 : .42;
+  if (cur && cur.name === want) { cur.level = level; if (!vsrc) cur.g?.gain.setTargetAtTime(level, AC.currentTime, .4); return; }
+  if (cur) { const c = cur; c.g?.gain.setTargetAtTime(0, AC.currentTime, .3); setTimeout(() => c.src?.stop(), 1500); cur = null; }
+  if (!want || !TRACKS[want]) return;
+  const t = TRACKS[want]; cur = { name: want, level };
+  const my = cur;
+  bufs[want] ||= fetch('../' + t.file).then(r => r.arrayBuffer()).then(a => AC.decodeAudioData(a)).catch(() => null);
+  const buf = await bufs[want]; if (!buf || cur !== my) return;
+  const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = buf; src.loop = true; src.loopStart = t.loopStart; src.loopEnd = t.loopStart + t.loopLen;
+  g.gain.value = 0; g.gain.setTargetAtTime(level, AC.currentTime, .5); src.connect(g).connect(AC.destination); src.start(); Object.assign(my, { src, g });
+}
+// The announcer: Kokoro lines from the game server, played in order. The browser's own voice is the backup.
+let voice = null, vq = Promise.resolve(), vgen = 0, vsrc = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+  voice = ['Daniel', 'Rocko', 'Reed', 'Fred', 'Alex', 'Google UK English Male'].map(n => vs.find(v => v.name.startsWith(n))).find(Boolean) || vs[0] || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+const lineCache = {};
+// Hosted, the game server has no voice of its own (503), so this TV runs Kokoro itself, in the browser
+// (a one-time ~90 MB download, cached after). Until it's loaded, the browser's built-in voice fills in.
+let serverVoice = true, kok = null, kokReady = null, kq = Promise.resolve();
+const kokVoice = who => (S?.voices || {})[who] || (S?.voices || {}).announcer || { voice: 'af_heart', speed: 1.05 };
+function loadKokoro() {
+  return kok ||= import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm')
+    .then(async m => {
+      const load = o => m.KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', o);
+      // The graphics chip makes a line in a fraction of a second; plain CPU takes a few seconds.
+      const t = navigator.gpu ? await load({ dtype: 'fp32', device: 'webgpu' }).catch(() => load({ dtype: 'q8', device: 'wasm' })) : await load({ dtype: 'q8', device: 'wasm' });
+      await t.generate('Wrong Legs!', { voice: 'af_heart' });   // warm up
+      kokReady = t; console.log('Announcer voice ready (in browser)'); return t;
+    }).catch(e => (console.warn('Kokoro failed', e), null));
+}
+function browserLine(text, who) {
+  if (!kokReady) { loadKokoro(); return Promise.resolve(null); }
+  const v = kokVoice(who);
+  return kq = kq.then(() => kokReady.generate(text, { voice: v.voice, speed: v.speed })).then(a => {
+    const b = AC.createBuffer(1, a.audio.length, a.sampling_rate); b.copyToChannel(a.audio, 0); return b;
+  }).catch(() => null);
+}
+function fetchLine(text, who) {
+  const k = who + '|' + text;
+  const job = serverVoice
+    ? fetch(`${API}/say?c=${TV.code}&tv=${TV.tv}&v=${who}&t=${encodeURIComponent(text)}`)
+        .then(r => { if (r.status === 503) { serverVoice = false; return 'browser'; } return r.ok ? r.arrayBuffer() : null; })
+        .then(a => a === 'browser' ? browserLine(text, who) : a && AC.decodeAudioData(a)).catch(() => null)
+    : browserLine(text, who);
+  return lineCache[k] ||= job.then(b => { if (!b) delete lineCache[k]; return b; });
+}
+function backupVoice(text, who) {
+  return new Promise(done => {
+    if (!('speechSynthesis' in window)) return done();
+    const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.rate = 1.05; u.pitch = who === 'blue' ? 1 : .85;
+    u.onend = u.onerror = done; speechSynthesis.speak(u); setTimeout(done, 400 + text.length * 90);
+  });
+}
+function playLine(buf) {
+  return new Promise(done => {
+    const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = buf; g.gain.value = 1.15;
+    src.connect(g).connect(AC.destination); src.onended = () => { if (vsrc === src) vsrc = null; done(); }; vsrc = src; src.start();
+  });
+}
+function say(text, { queue = true, who = 'announcer' } = {}) {
+  if (muted || !AC || !text) return; if (!queue) hush();
+  const g = vgen, audio = fetchLine(text, who);
+  vq = vq.then(async () => {
+    if (g !== vgen) return;
+    const buf = await audio; if (g !== vgen) return;
+    duck(true); await (buf ? playLine(buf) : backupVoice(text, who)); duck(false);
+  });
+}
+const hush = () => { vgen++; vq = Promise.resolve(); try { vsrc?.stop(); } catch {} vsrc = null; 'speechSynthesis' in window && speechSynthesis.cancel(); duck(false); };
+function duck(on) { if (cur?.g && AC) cur.g.gain.setTargetAtTime(on ? .12 : cur.level, AC.currentTime, .15); }
+$('#gatebtn').onclick = () => { AC = new (window.AudioContext || window.webkitAudioContext)(); $('#gate').remove(); sfx.bell(); say('Wrong Legs!'); music(); if (API || params.has('browservoice')) { serverVoice = false; loadKokoro(); } };
+
+// ---------- helpers ----------
+const players = () => S.players.filter(p => !p.aud);
+const P = id => S.players.find(p => p.id === id);
+const chip = (p, extra = '') => `<div class="chip ${p.online ? '' : 'off'} ${p.aud ? 'aud' : ''} ${extra}"><span class="em" style="background:${p.color}22;box-shadow:inset 0 0 0 .2rem ${p.color}">${esc(p.emoji)}</span>${esc(p.name)}${p.id === S.hostId ? ' <span class="crown">👑</span>' : ''}</div>`;
+const later = (ms, f) => { const k = lastKey; setTimeout(() => k === lastKey && f(), ms); };
+function bar() {
+  return `<div class="bar"><span class="logo disp">Wrong Legs</span><span class="join">Join at ${esc(S.base.replace(/^https?:\/\//, ''))} &nbsp;code <b>${S.code}</b></span><span class="grow"></span>
+  <span class="paused-flag" id="pz" hidden>Paused</span><div class="clock" id="clock"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="17"/><circle class="fg" cx="20" cy="20" r="17" stroke-dasharray="106.8"/></svg><span></span></div></div>`;
+}
+const keys = () => `<div class="hostkeys">TV keys: Space pause · → skip · M ${muted ? 'unmute' : 'mute'}</div>`;
+setInterval(() => {
+  const z = $('#pz'); if (z && S) z.hidden = !S.paused;
+  const c = $('#clock'); if (!c || !S) return;
+  const left = S.paused ? S.left : Math.max(0, S.left - (Date.now() - S.at) * 1), s = Math.ceil(left / 1000);
+  if (!S.total || !['draw', 'guess', 'write', 'build', 'vote'].includes(S.phase)) { c.style.visibility = 'hidden'; return; }
+  c.style.visibility = ''; c.querySelector('span').textContent = s; c.classList.toggle('low', s <= 10);
+  c.querySelector('.fg').style.strokeDashoffset = 106.8 * (1 - left / S.total);
+  if (s <= 5 && s > 0 && s !== c.dataset.s && !S.paused) sfx.tick(); c.dataset.s = s;
+}, 250);
+
+// ---------- render ----------
+function render() {
+  const key = S.phase + '|' + S.round + '|' + S.step + '|' + (S.bout?.id || '');
+  const fresh = key !== lastKey; lastKey = key;
+  const fn = { lobby: lobby, draw: draw, guess: guessP, reveal: revealP, write: write, build: build, intro: ring, vote: ring, mash: ring, result: ring, champ: champ, end: end }[S.phase];
+  fn(fresh);
+}
+function shell(cls, html) { $('#app').innerHTML = `<div class="screen ${cls}">${html}${keys()}</div>`; }
+
+function lobby(fresh) {
+  if (fresh) {
+    const qr = qrcode(0, 'M'); qr.addData(S.join); qr.make();
+    shell('lobby', `<div>
+      <h1 class="disp">Wrong<br><em>Legs</em></h1>
+      <div class="modecard" id="modecard"></div>
+      <div class="how"><div><b>1 · Draw</b>Three parts, separately. Nobody sees the whole thing.</div><div><b>2 · Build</b>Bolt other people's parts together and name it.</div><div><b>3 · Vote</b>Two creations, one question. Pick a side. Ties get settled by mashing your phone. Watch out for The House 🏠.</div></div>
+      <div class="roster" id="roster"></div></div>
+      <div class="marquee" id="marquee"></div>
+      <div class="joincard"><div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div>
+        <div class="lbl">Scan, or go to</div><div class="url">${esc(S.base.replace(/^https?:\/\//, ''))}</div>
+        <div class="code">${S.code.split('').map(c => `<span>${c}</span>`).join('')}</div><div class="wait" id="lwait"></div></div>`);
+    marquee();
+  }
+  const M = MODES[S.mode], mc = $('#modecard');
+  if (mc.dataset.m !== S.mode) { mc.dataset.m = S.mode; mc.innerHTML = `<span style="font-size:2.4rem">${M.icon}</span><span><span class="disp">${M.title}</span><br><small>${esc(M.blurb)}</small></span>`; if (!fresh) { $('#marquee').innerHTML = ''; marquee(); sfx.pop(); } }
+  const ps = players(), aud = S.players.filter(p => p.aud);
+  const r = $('#roster'), sig = JSON.stringify(S.players.map(p => [p.id, p.online, p.emoji, p.id === S.hostId]));
+  if (r.dataset.sig !== sig) { if (r.dataset.sig && S.players.length > JSON.parse(r.dataset.sig).length) sfx.pop(); r.dataset.sig = sig; r.innerHTML = ps.map(p => chip(p)).join('') + aud.map(p => chip(p)).join(''); }
+  const h = P(S.hostId), n = ps.filter(p => p.online).length;
+  $('#lwait').innerHTML = n < 3 ? `3 to 8 players. Waiting for ${3 - n} more…` : `${esc(h?.name || 'The host')} 👑 picks the mode and starts the game from their phone.`;
+}
+let mq = null;
+function marquee() {
+  clearInterval(mq); const m = $('#marquee'), f = { head: `starter-${S.mode}-head-0`, body: `starter-${S.mode}-body-0`, legs: `starter-${S.mode}-legs-0` };
+  m.append(fighterEl(f, 400)); m.firstChild.classList.add('live'); let i = 0;
+  mq = setInterval(() => {
+    if (!document.body.contains(m)) return clearInterval(mq);
+    const t = TYPES[i++ % 3], el = m.querySelector('.' + t), n = (+(el.dataset.n || 0) + 1 + (Math.random() * 3 | 0)) % 4; el.dataset.n = n;
+    getPart(`starter-${S.mode}-${t}-${n}`).then(s => { paint(el, s); el.animate([{ transform: 'translateY(-1.5rem)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.3,1.6,.6,1)' }); });
+  }, 1100);
+}
+
+function waitingChips(ids) { return ids.map(id => P(id)).filter(Boolean).map(p => chip(p, p.done ? 'done' : '').replace('</div>', p.done ? ' <span class="tick">✓</span></div>' : '</div>')).join(''); }
+function draw(fresh) {
+  const t = TYPES[S.round === 1 ? S.step : -1], M = MODES[S.mode];
+  if (S.chain) return chainScreen(fresh, 'draw');
+  if (fresh) {
+    const what = S.round === 1 ? `<em>${esc(M.ask[S.step])}</em>` : `<em>spare parts</em>`;
+    shell('phase', `${bar()}<div class="kick">Round ${S.round} · drawing ${S.round === 1 ? S.step + 1 + ' of 3' : S.step + 1 + ' of 2'}</div><h2 class="disp">Everyone draw ${what}</h2>
+      <p class="sub">${S.round === 1 ? 'Look at your phone. Connect to the red dots so the parts line up later.' : 'Two more parts each, any kind your phone asks for. Fresh parts for round two.'}</p>
+      <div class="dolls" id="dolls">${players().map(p => `<div class="doll" data-id="${p.id}" ${M.row ? 'style="flex-direction:row;width:15rem"' : ''}>${TYPES.map(x => `<i class="${S.round === 1 && x === t ? 'on' : ''}" ${M.row ? 'style="flex:1"' : ''}></i>`).join('')}</div>`).join('')}</div>
+      <div class="waiting" id="waiting"></div>`);
+    say(S.round === 1 ? `Draw ${M.ask[S.step]}.` : S.step ? 'One more.' : 'Round two. Draw spare parts.');
+  }
+  $('#waiting').innerHTML = waitingChips(players().map(p => p.id));
+}
+function write(fresh) {
+  if (fresh) {
+    const M = MODES[S.mode];
+    shell('phase', `${bar()}<div class="kick">Round ${S.round} · writing</div><h2 class="disp"><em>Names</em> and <em>questions</em></h2>
+      <p class="sub">Write names for the ${M.thing}s, and endings for <b>“${esc(M.stem)}”</b>. Short and silly wins. Anything of yours that gets used scores you points.</p>
+      <div class="waiting" id="waiting"></div>`);
+    say(`Now write ${M.thing} names, and endings for: ${M.stem.replace('…', '')}`);
+  }
+  $('#waiting').innerHTML = players().map(p => chip(p).replace('</div>', ` <span class="tick">${p.count}</span></div>`)).join('');
+}
+function build(fresh) {
+  if (fresh) {
+    shell('phase', `${bar()}<div class="kick">Round ${S.round} · building</div><h2 class="disp">Bolt it <em>together</em></h2>
+      <p class="sub">You've been dealt other people's parts. Build the best ${MODES[S.mode].thing} you can and give it a name. The House 🏠 is building one too.</p>
+      <div class="waiting" id="waiting"></div><div class="belt"><div class="track" id="belt"></div></div>`);
+    say(`Build your ${MODES[S.mode].thing}.`);
+    const ps = shuffle(S.pool || []).slice(0, 14), track = $('#belt');
+    [...ps, ...ps].forEach(x => track.append(partEl(x.id, x.type, 240)));
+  }
+  $('#waiting').innerHTML = waitingChips(players().map(p => p.id));
+}
+// ---------- Telephone ----------
+const CHAIN_SAY = ['Everyone has a secret prompt. Draw just the head.', 'Pass it on. What is it?', 'Draw the body of whatever your phone says.', 'What is it now?', 'Now the legs.', 'Last one. Name it.'];
+function chainScreen(fresh, kind) {
+  if (fresh) {
+    const k = S.chain.step, label = ['Draw the head', 'Guess', 'Draw the body', 'Guess', 'Draw the legs', 'Name it'];
+    shell('phase', `${bar()}<div class="kick">Telephone · step ${k + 1} of 6</div><h2 class="disp">${kind === 'draw' ? `Draw <em>what your phone says</em>` : k === 5 ? `<em>Name</em> the thing` : `What <em>is</em> it?`}</h2>
+      <p class="sub">${kind === 'draw' ? 'Just one part. You only see the words, never the drawings before.' : 'You only see the drawing so far. Your words go to the next artist.'}</p>
+      <div class="dolls" style="flex-wrap:nowrap;gap:.6rem;max-height:none;height:auto;margin:2.4rem 0 0">${label.map((l, i) => `<div style="display:flex;flex-direction:column;align-items:center;gap:.5rem;width:9rem"><i style="display:block;width:100%;height:1rem;border-radius:1rem;background:${i < k ? 'var(--yellow)' : i === k ? 'var(--paper)' : 'rgba(255,246,229,.18)'}"></i><span style="font-size:1.1rem;opacity:${i === k ? 1 : .55};font-weight:700">${l}</span></div>`).join('')}</div>
+      <div class="waiting" id="waiting"></div>`);
+    say(CHAIN_SAY[k]);
+  }
+  $('#waiting').innerHTML = waitingChips(players().map(p => p.id));
+}
+function guessP(fresh) { chainScreen(fresh, 'guess'); }
+function revealP(fresh) {
+  if (!fresh) { const n = $('#favs'); if (n) n.textContent = `${S.reveal.nfavs} favorite${S.reveal.nfavs === 1 ? '' : 's'} picked`; return; }
+  const R = S.reveal, M = MODES[S.mode];
+  shell('reveal', `${bar()}<div class="rv-left"><div class="rv-fig" id="rvf"></div></div>
+    <div class="rv-right"><div class="kick disp">Chain ${R.n} of ${R.of}</div>
+      <div class="rv-card start"><small>It started as</small><b>${esc(R.prompt)}</b><span>${esc(R.owner)}'s secret prompt</span></div>
+      <div id="rvs"></div><div class="rv-foot" id="favs">Phones: tap your favorite moment</div></div>`);
+  const fig = partialEl([], 640); $('#rvf').append(fig);
+  say(`It started as: ${R.prompt}.`, { queue: false }); sfx.whoosh();
+  R.steps.forEach((x, i) => later((3000 + i * 3300) / S.speed, () => {
+    const by = esc(x.byName || 'Out of time');
+    if (x.kind === 'draw') {
+      const el = partEl(x.part, x.type, 640), old = fig.querySelector('.' + x.type); old.replaceWith(el); el.classList.add('rv-drop'); sfx.thud();
+      $('#rvs').insertAdjacentHTML('beforeend', `<div class="rv-card draw"><small>${esc(M.parts[TYPES.indexOf(x.type)])}</small><span>drawn by ${by}</span></div>`);
+    } else {
+      $('#rvs').insertAdjacentHTML('beforeend', `<div class="rv-card ${i === 5 ? 'final' : 'guess'}"><small>${i === 5 ? 'Named by ' + by : by + ' guessed'}</small><b>“${esc(x.text)}”</b></div>`);
+      sfx.pop(); say(i === 5 ? `Its name: ${x.text}!` : `${x.byName || 'Someone'} guessed: ${x.text}.`);
+    }
+    if (i === 5) { fig.classList.add('live'); sfx.win(); }
+  }));
+}
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// ---------- the ring ----------
+function corner(f, s) {
+  return `<div class="corner s${s}" id="c${s}"><div class="side-lbl">${s ? 'BLUE' : 'RED'}</div><div class="fw ${MODES[S.mode].row ? 'rowmode' : ''}" id="fw${s}"></div>
+    <div class="bubble" id="b${s}"></div><div class="credits" id="cr${s}"></div><div class="voters" id="v${s}"></div>
+    <div class="plate"><div class="nm disp">${esc(f.name)}</div><div class="mv" id="own${s}">Maker revealed after the vote</div></div></div>`;
+}
+function ring(fresh) {
+  const B = S.bout;
+  if (!stage || stage.id !== B.id) {
+    stage = { id: B.id };
+    shell('ring', `${bar()}${B.title ? '<div class="title-flag">Title fight · double points</div>' : ''}
+      <div class="event big" id="ev"><small>${esc(MODES[S.mode].stem)}</small><h2 class="disp">${esc(B.q)}?</h2><div class="by" id="evby"></div></div>
+      ${corner(B.f[0], 0)}${corner(B.f[1], 1)}<div class="vs disp" id="vs" style="opacity:0">VS</div><div id="mid"></div>`);
+    B.f.forEach((f, s) => $('#fw' + s).append(fighterEl(f, 640)));
+    if (S.phase === 'intro') intro(B); else { $('#ev').classList.remove('big'); [0, 1].forEach(s => { $('#fw' + s).classList.add('in'); $('#c' + s).classList.add('named'); $('#fw' + s + ' .fighter').classList.add('live'); }); $('#vs').style.opacity = 1; }
+  }
+  stage.phase !== S.phase && (stage.phase = S.phase, enter(B));
+  if (S.phase === 'vote') $('#mid').innerHTML = `<div class="center-msg"><div class="disp">Vote on your phone</div><p>${B.nvotes} of ${B.nvoters} in</p></div>`;
+}
+function intro(B) {
+  const n = (f, s) => s ? `or ${f.name}?` : `${f.name}...`;
+  say(`${B.title ? 'The championship! ' : ''}${MODES[S.mode].stem.replace('…', '')} ${B.q}?`, { queue: false }); sfx.drum(2.2);
+  later(3400 / S.speed, () => { $('#ev').classList.remove('big'); sfx.whoosh(); });
+  [0, 1].forEach(s => later((4000 + s * 2800) / S.speed, () => {
+    $('#fw' + s).classList.add('in'); [0, .45, .9].forEach(d => sfx.thud(d));
+    later(1500, () => { $('#c' + s).classList.add('named'); $('#fw' + s + ' .fighter').classList.add('live'); });
+    say(n(B.f[s], s));
+  }));
+  later(9000 / S.speed, () => { $('#vs').style.opacity = 1; sfx.bell(); });
+}
+function enter(B) {
+  if (S.phase === 'vote') say('Vote now!');
+  if (S.phase === 'mash') {
+    hush(); $('#mid').innerHTML = `<div class="banner disp" style="top:22%">Dead heat!</div><div class="tug"><div class="a" style="flex-grow:1"></div><div class="b" style="flex-grow:1"></div></div><div class="center-msg" id="mm"><div class="disp">Mash your phone!</div><p>Makers and voters: tap as fast as you can for your side.</p></div>`;
+    say('Dead heat! Mash your phones!', { queue: false });
+    [3, 2, 1].forEach((n, i) => later((2500 + i * 1000) / S.speed, () => { $('#mm .disp').textContent = n; sfx.tick(); }));
+    later(5500 / S.speed, () => { $('#mm .disp').textContent = 'MASH!'; sfx.bell(); later(700, () => $('#mm')?.remove()); });
+  }
+  if (S.phase === 'result') result(B);
+}
+function showShout({ side, text }) {
+  const b = $('#b' + side); if (!b || !S.bout) return;
+  b.className = 'bubble'; b.textContent = text; void b.offsetWidth; b.classList.add('show'); sfx.pop();
+  say(text, { who: arguments[0].house ? 'house' : side ? 'blue' : 'red' });
+  clearTimeout(b.t); b.t = setTimeout(() => b.classList.remove('show'), 3800);
+}
+function updTug() { const t = $('.tug'); if (!t) return; const [a, b] = S.bout.mash; t.children[0].style.flexGrow = a + 1; t.children[1].style.flexGrow = b + 1; }
+function result(B) {
+  hush(); $('#mid').innerHTML = ''; const w = B.winner, f = B.f[w];
+  [0, 1].forEach(s => $('#b' + s).classList.remove('show'));
+  // who voted where
+  Object.entries(B.votes).forEach(([id, s]) => { const p = P(id); if (p) $('#v' + s).insertAdjacentHTML('beforeend', `<span style="background:${p.color}33">${esc(p.emoji)}</span>`); });
+  sfx.drum(1.2);
+  later(1400 / S.speed, () => {
+    $('#c' + w).classList.add('won'); $('#c' + (1 - w)).classList.add('lost'); sfx.boom(); later(500, sfx.win);
+    const why = B.mashed ? 'Mashed to victory' : B.flawless ? 'Unanimous' : B.tally[w] ? `${B.tally[w]} to ${B.tally[1 - w]}` : 'By default';
+    const line = `${f.name} wins`; $('#vs').style.opacity = 0;
+    $('#mid').innerHTML = `<div class="banner disp" style="font-size:${Math.min(11, 135 / line.length).toFixed(2)}rem">${esc(line)}</div>`;
+    say(`${f.name} wins! ${B.f[w].owner === 'house' ? 'The House wins this one.' : ''}`, { queue: false });
+    const who = id => id === 'house' ? S.house : P(id), M = MODES[S.mode];
+    [0, 1].forEach(s => {
+      const c = B.f[s].credits;
+      $('#own' + s).textContent = 'Built by ' + B.f[s].ownerName + (B.f[s].owner === 'house' ? ' 🏠' : '');
+      $('#cr' + s).innerHTML = `${s === w ? `<div class="disp" style="font-size:2rem;margin-bottom:.3rem">${esc(why)}</div>` : ''}
+        ${TYPES.map((t, i) => `<div><b>${esc(M.parts[i].split(' ').pop())}</b>${esc(c[t])}</div>`).join('')}<div><b>Name</b>${esc(c.name)}</div>
+        ${s === w ? `<div style="margin-top:.6rem">${Object.keys(B.gains).map(id => who(id) ? `<span class="gain">${esc(who(id).emoji)} +${B.gains[id]}</span>` : '').join('')}</div>` : ''}`;
+    });
+    if (B.qBy) $('#evby').textContent = 'Question by ' + B.qBy;
+    later(2200 / S.speed, () => $('.banner')?.remove());
+  });
+}
+function throwAt({ side, e }) {
+  const c = $('#c' + side); if (!c) return; const app = $('#app').getBoundingClientRect(), r = c.getBoundingClientRect();
+  const el = document.createElement('div'); el.className = 'thrown'; el.textContent = e; $('#app').append(el);
+  const tx = r.left + r.width * (.25 + Math.random() * .5), ty = r.top + r.height * (.15 + Math.random() * .5), sx = Math.random() * app.width;
+  el.animate([{ left: sx + 'px', top: app.height + 'px', transform: 'scale(1.6) rotate(0)' }, { left: tx + 'px', top: ty + 'px', transform: 'scale(1) rotate(540deg)' }], { duration: 550, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => {
+    el.remove(); sfx.splat(); const sp = document.createElement('div'); sp.className = 'splat'; sp.textContent = e;
+    sp.style.left = tx - r.left + 'px'; sp.style.top = ty - r.top + 'px'; sp.style.transform = `rotate(${Math.random() * 60 - 30}deg) scale(1.2, .8)`; c.append(sp); setTimeout(() => sp.remove(), 3500);
+  };
+}
+
+function champ(fresh) {
+  if (!fresh) return; const f = S.champ, r2 = S.round === 2;
+  const M = MODES[S.mode];
+  shell('champ', `<div id="cf"></div><div><div class="kick">Round ${S.round} champion</div><h1 class="disp">${esc(f.name)}</h1>
+    <p>Built by <b>${esc(f.ownerName)}</b> · ${f.wins} ${f.wins === 1 ? 'win' : 'wins'}<br>${TYPES.map((t, i) => `${esc(M.parts[i])} by ${esc(f.credits[t])}`).join(' · ')}</p>
+    <p style="margin-top:2rem;font-weight:700">${S.mode === 'telephone' ? 'Final scores next.' : r2 ? 'Next: the title match against the round 1 champion. Double points.' : 'Round 2 next: draw spare parts, build again.'}</p></div>`);
+  $('#cf').append(fighterEl(f, 700)); $('#cf .fighter').classList.add('live'); sfx.win();
+  say(`Your round ${S.round} champion: ${f.name}!`);
+}
+function end(fresh) {
+  if (!fresh) return; const ps = [...players(), ...(S.mode === 'telephone' ? [] : [{ ...S.house, online: true }])].sort((a, b) => b.score - a.score);
+  shell('end', `<div class="podium"><h1 class="disp">Final scores</h1><ol>${ps.map((p, i) => `<li style="animation-delay:${i * .15}s"><span class="em" style="background:${p.color}">${esc(p.emoji)}</span><span class="grow">${esc(p.name)}</span><span class="pts">${p.score}</span></li>`).join('')}</ol>
+    <p class="again">Save your creations from your phone.<br>The host can start a new game from their phone.</p></div>
+    <div class="wall"><h2 class="disp">Tonight's ${MODES[S.mode].thing}s</h2><div class="grid" id="grid"></div></div>`);
+  S.gallery.sort((a, b) => b.wins - a.wins).forEach((f, i) => {
+    const c = document.createElement('div'); c.className = 'card'; c.style.animationDelay = i * .08 + 's'; c.append(fighterEl(f, 300));
+    c.insertAdjacentHTML('beforeend', `<div class="cap"><div class="disp">${esc(f.name)}</div><small>${esc(f.ownerName)} · ${f.wins} ${f.wins === 1 ? 'win' : 'wins'}</small></div>`); $('#grid').append(c);
+  });
+  if (ps[0]) say(ps[0].id === 'house' ? `The House wins! Better luck next time, humans.` : `${ps[0].name} wins Wrong Legs, with ${ps[0].score} points!`); sfx.win();
+}
+
+addEventListener('keydown', e => {
+  if (e.key === ' ') { e.preventDefault(); host('pause'); }
+  if (e.key === 'ArrowRight') host('skip');
+  if (e.key === 'Enter' && S?.phase === 'lobby') host('start');
+  if (e.key.toLowerCase() === 'm') { muted = !muted; localStorage.setItem('wl:mute', muted ? '1' : '0'); if (muted) hush(); music(); }
+});
+boot();
+</script>
+</body>
+</html>
