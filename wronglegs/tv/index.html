@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wrong Legs</title>
-<script src="../qrcode.js?v=1796871584"></script>
-<script src="../shared.js?v=1796871584"></script>
-<script src="../audio/tracks.js?v=1796871584"></script>
+<script src="../qrcode.js?v=1796872248"></script>
+<script src="../shared.js?v=1796872248"></script>
+<script src="../audio/tracks.js?v=1796872248"></script>
 <style>
 :root {
   --ink: #1b1533; --paper: #fff6e5; --yellow: #ffd400; --red: #e5383b; --blue: #2b59ff; --pink: #ffd9dc; --sky: #d6e3ff;
@@ -229,7 +229,7 @@ async function boot() {
   if (!saved || params.has('new')) {
     const r = await post('/create', {}).then(r => r.json());
     saved = { code: r.code, tv: r.tv }; localStorage.setItem('wl:screen', JSON.stringify(saved));
-    if (params.has('new')) history.replaceState(null, '', '/tv');
+    if (params.has('new')) history.replaceState(null, '', location.pathname);
   }
   TV = saved; window.CODE = saved.code; listen();
 }
