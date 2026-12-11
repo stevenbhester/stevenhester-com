@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wrong Legs</title>
-<script src="../qrcode.js?v=1796962972"></script>
-<script src="../shared.js?v=1796962972"></script>
-<script src="../audio/tracks.js?v=1796962972"></script>
+<script src="../qrcode.js?v=1796963056"></script>
+<script src="../shared.js?v=1796963056"></script>
+<script src="../audio/tracks.js?v=1796963056"></script>
 <style>
 :root {
   --ink: #1b1533; --paper: #fff6e5; --yellow: #ffd400; --red: #e5383b; --blue: #2b59ff; --pink: #ffd9dc; --sky: #d6e3ff;
@@ -397,7 +397,7 @@ function render() {
 }
 function shell(cls, html) { $('#app').innerHTML = `<div class="screen ${cls}">${html}${keys()}</div>`; }
 
-const howTo = () => S.mode === 'telephone' ? `<div><b>1 · Pass it on</b>Draw a part from a secret prompt. The next person guesses it. The next draws the guess.</div><div><b>2 · The reveal</b>See how “a pigeon detective” turned into “evil lettuce”. Tap your favorite moment.</div><div><b>3 · Fight</b>The finished creatures face off. Everyone votes.</div>` : `<div><b>1 · Draw</b>Three parts, separately. Nobody sees the whole thing.</div><div><b>2 · Build</b>Bolt other people's parts together and name it.</div><div><b>3 · Vote</b>Two creations, one question. Pick a side. Ties get settled by mashing your phone. Watch out for The House 🏠.</div>`;
+const howTo = () => S.mode === 'telephone' ? `<div><b>1 · Pass it on</b>Draw a part from a secret prompt. The next person guesses it. The next draws the guess.</div><div><b>2 · The reveal</b>See how “a nun on molly” turned into “Moist Steve”. Tap your favorite moment.</div><div><b>3 · Fight</b>The finished creatures face off. Everyone votes.</div>` : `<div><b>1 · Draw</b>Three parts, separately. Nobody sees the whole thing.</div><div><b>2 · Build</b>Bolt other people's parts together and name it.</div><div><b>3 · Vote</b>Two creations, one question. Pick a side. Ties get settled by mashing your phone. Watch out for The House 🏠.</div>`;
 function lobby(fresh) {
   if (fresh) {
     const qr = qrcode(0, 'M'); qr.addData(S.join); qr.make();
