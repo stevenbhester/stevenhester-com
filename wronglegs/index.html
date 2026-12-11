@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffd400">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Wrong Legs</title>
-<script src="shared.js?v=1796874791"></script>
+<script src="shared.js?v=1796961132"></script>
 <style>
 :root {
   --ink: #1b1533; --paper: #fff6e5; --yellow: #ffd400; --red: #e5383b; --blue: #2b59ff; --pink: #ffd9dc; --sky: #d6e3ff;
@@ -134,7 +134,7 @@ textarea.field { resize: none; height: 110px; font-size: 19px; }
 .steps { display: flex; flex-direction: column; gap: 8px; }
 .steps button { display: flex; align-items: center; gap: 10px; text-align: left; border: 3px solid var(--ink); background: #fff; color: var(--ink); border-radius: 12px; padding: 8px 10px; font: inherit; }
 .steps button.on { background: var(--yellow); } .steps button[disabled] { opacity: .45; }
-.steps canvas { width: 72px; height: 54px; border-radius: 6px; background: #f7f3fb; flex: none; }
+.steps canvas { width: 72px; height: 54px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1px #e4dcef; flex: none; }
 .steps .t { flex: 1; font-weight: 800; line-height: 1.2; } .steps .t small { display: block; font-weight: 600; opacity: .65; }
 </style>
 </head>
@@ -153,6 +153,9 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 // Typed text survives the screen redrawing (it used to vanish when someone else finished first).
 const drafts = {};
+// Work in progress goes to the server every couple of seconds, so it still counts if the clock runs out first.
+let draftT = null;
+const sendDraft = b => { clearTimeout(draftT); draftT = setTimeout(() => act('draft', b), 1200); };
 function keep(el, k) { if (!el) return; el.value = drafts[k] || ''; el.addEventListener('input', () => drafts[k] = el.value); }
 let S = null, ME = null, es = null, key = '', hostOpen = false;
 const app = $('#app');
@@ -168,18 +171,19 @@ function home(msg) {
     ${last && last.code !== code ? `<button class="btn ink wide" id="rejoin" hidden>Rejoin game ${esc(last.code)}</button>` : ''}
     <label class="stack" style="gap:6px"><b>Your name</b><input class="field" id="name" maxlength="12" autocomplete="off" placeholder="Name" value="${esc(store.get('wl:name') || '')}"></label>
     <div><b>Your icon</b><div class="emojis" id="emojis" style="margin-top:6px">${EMOJI.map(e => `<button data-e="${e}" class="${e === em ? 'on' : ''}">${e}</button>`).join('')}</div></div>
-    <div class="panel stack"><b>Game code (it's on the TV)</b><div class="row"><input class="field code-field grow" id="code" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off" value="${esc(code)}"><button class="btn" id="go">Join</button></div></div>
+    <div class="panel stack"><b>Game code (it's on the TV)</b><div class="row"><input class="field code-field grow" id="code" maxlength="8" placeholder="ABCD" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${esc(code)}"><button class="btn" id="go">Join</button></div></div>
     <p class="muted" style="font-size:14px">Hosting? Open <b>${esc(location.host + location.pathname.replace(/\/$/, ''))}/tv</b> on the TV or laptop. The first person to join here runs the game.</p>
   </div>`;
   let pick = em;
   $('#emojis').onclick = e => { const b = e.target.closest('button'); if (!b) return; pick = b.dataset.e; store.set('wl:emoji', pick); $('#emojis .on')?.classList.remove('on'); b.classList.add('on'); buzz(8); };
-  const c = $('#code'); c.oninput = () => c.value = c.value.toUpperCase().replace(/[^A-Z]/g, '');
+  // Don't rewrite the box while typing: iPhones drop letters if the value changes mid-keystroke. Tidy it up on Join instead.
+  const c = $('#code'), codeOf = () => c.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   c.onkeydown = e => e.key === 'Enter' && $('#go').click();
   $('#go').onclick = async () => {
     const name = $('#name').value.trim(); if (!name) { $('#name').focus(); return toast('Type your name first'); }
-    if (c.value.length !== 4) return toast('Codes are 4 letters');
+    if (codeOf().length !== 4) return toast('Codes are 4 letters');
     store.set('wl:name', name);
-    const r = await post('/join', { code: c.value, name, emoji: pick }).then(r => r.json()).catch(() => ({ error: "Can't reach the game. Check your connection and try again." }));
+    const r = await post('/join', { code: codeOf(), name, emoji: pick }).then(r => r.json()).catch(() => ({ error: "Can't reach the game. Check your connection and try again." }));
     if (r.error) return toast(r.error);
     enter(r.code, r.token);
   };
@@ -196,8 +200,19 @@ function listen() {
   es.addEventListener('state', e => { S = JSON.parse(e.data); S.at = Date.now(); window.MODE = S.mode; render(); });
   es.addEventListener('kicked', e => { es.close(); leftGame(JSON.parse(e.data).by ? 'The host removed you from the game.' : 'That game has moved on. Join again with the code.'); });
   es.addEventListener('gone', () => { es.close(); leftGame('That game ended.'); });
+  syncWatch(() => ME && listen());
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ME && (!es || es.readyState === 2)) listen(); });
+// Stay in sync: if this screen missed an update (the server's check-ins say there's a newer one) or hasn't heard
+// anything for a while (phone networks quietly drop connections), reconnect, which brings the latest state at once.
+let heard = Date.now();
+function syncWatch(reconnect) {
+  const mark = () => heard = Date.now();
+  es.addEventListener('state', mark);
+  es.addEventListener('ping', e => { mark(); if (S && JSON.parse(e.data).v > S.v) reconnect(); });
+}
+setInterval(() => { if (es && Date.now() - heard > 12000 && !document.hidden) { heard = Date.now(); ME && listen(); } }, 2000);
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) listen(); });   // woke up: catch up right away
 
 // ---------- shared chrome ----------
 function topBar(withClock = true) {
@@ -216,7 +231,14 @@ setInterval(() => {
   c.textContent = S.paused ? '❚❚' : ['draw', 'guess', 'write', 'build', 'vote'].includes(S.phase) && S.total ? s : '';
   c.classList.toggle('low', s <= 10);
   if (S.phase === 'draw' && !S.me.done && s <= 0 && !S.paused) submitDrawing();
+  if (S.phase === 'guess' && !S.me.done && s <= 0 && !S.paused && $('#g')?.value.trim()) $('#gs').click();
 }, 250);
+// "More time" button: shows how many want it; most of the room has to agree.
+function moreBtn() {
+  const b = $('#more'), m = S.more; if (!b) return;
+  if (!m || m.used >= m.max) { b.hidden = true; return; }
+  b.hidden = false; b.innerHTML = `⏱ +${m.secs}s?<br><small style="font-size:12px;font-weight:600">${m.n} of ${m.need} needed</small>`; b.classList.toggle('on', !!m.mine); b.style.background = m.mine ? 'var(--yellow)' : ''; b.style.color = m.mine ? 'var(--ink)' : '';
+}
 function screen(html, after) { app.innerHTML = topBar() + html; wire(); after?.(); }
 // Who everyone's waiting on (a little friendly pressure).
 const stillGoing = () => { const w = S.players.filter(p => !p.aud && p.online && !p.done).map(p => p.name); return w.length ? `Waiting on ${w.slice(0, 3).join(', ')}${w.length > 3 ? ` and ${w.length - 3} more` : ''}…` : 'Everyone’s in!'; };
@@ -224,6 +246,7 @@ const waitMsg = (big, small, emoji = '📺') => `<div class="center"><div class=
 
 // ---------- render ----------
 function render() {
+  moreBtn();
   const B = S.bout, m = S.me;
   const k = [S.phase, S.round, S.step, B?.id, m.done, m.host, hostOpen, S.paused, B?.myVote, B?.mashSide, S.phase === 'lobby' ? JSON.stringify(S.players.map(p => [p.id, p.online, p.emoji])) + S.hostId + S.mode : '', S.reveal ? S.reveal.n + ':' + S.reveal.myFav + ':' + S.reveal.shown : '', S.task?.id, m.done && ['draw', 'guess', 'build'].includes(S.phase) ? stillGoing() : ''].join('|');
   if (k === key) return; const was = key.split('|')[0]; key = k;
@@ -266,7 +289,8 @@ function draw() {
   <div class="tools" id="tools">
     <button data-w="4"><span class="dot" style="width:5px;height:5px"></span></button><button data-w="9" class="on"><span class="dot" style="width:10px;height:10px"></span></button><button data-w="22"><span class="dot" style="width:18px;height:18px"></span></button>
     <button data-t="f">Fill shape</button><button data-t="e">Eraser</button><button id="undo">Undo</button></div>
-  <button class="btn wide" id="done" style="margin-top:14px">Done</button>`, () => {
+  <div class="row" style="margin-top:14px;gap:10px"><button class="btn ink" id="more" style="flex:none;font-size:16px;padding:0 14px"></button><button class="btn grow" id="done">Done</button></div>`, () => {
+    $('#more').onclick = () => { act('more'); buzz(10); }; moreBtn();
     const g = $('#guide').getContext('2d'); g.scale(2, 2);
     g.fillStyle = 'rgba(27,21,51,.06)'; g.font = '700 14px -apple-system, sans-serif'; g.textAlign = 'center';
     for (const [lab, x, y] of MD.guides[t.type]) {
@@ -284,14 +308,14 @@ function draw() {
       for (const ev of e.getCoalescedEvents?.() || [e]) { const [x, y] = pt(ev), p = D.cur.p; if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) >= 2) p.push(x, y); }
       soon();
     };
-    board.onpointerup = board.onpointercancel = () => { if (!D.cur) return; D.strokes.push(D.cur); D.cur = null; redraw(); store.set('wl:draft', { task: t.id, strokes: D.strokes }); };
+    board.onpointerup = board.onpointercancel = () => { if (!D.cur) return; D.strokes.push(D.cur); D.cur = null; redraw(); store.set('wl:draft', { task: t.id, strokes: D.strokes }); sendDraft({ task: t.id, strokes: D.strokes }); };
     $('#pal').onclick = e => { const b = e.target.closest('button'); if (!b) return; D.color = b.dataset.c; if (D.tool === 'e') setTool('p'); $('#pal .on')?.classList.remove('on'); b.classList.add('on'); };
     const setTool = tl => { D.tool = D.tool === tl ? 'p' : tl; app.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === D.tool)); };
     $('#tools').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.w) { D.w = +b.dataset.w; app.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === b)); }
       if (b.dataset.t) setTool(b.dataset.t);
-      if (b.id === 'undo') { D.strokes.pop(); redraw(); store.set('wl:draft', { task: t.id, strokes: D.strokes }); }
+      if (b.id === 'undo') { D.strokes.pop(); redraw(); store.set('wl:draft', { task: t.id, strokes: D.strokes }); sendDraft({ task: t.id, strokes: D.strokes }); }
     };
     $('#done').onclick = () => { if (!D.strokes.length) return toast('Draw something first!'); submitDrawing(); };
   });
@@ -312,7 +336,7 @@ function guess() {
     <div class="row" style="margin-top:8px"><input class="field grow" id="g" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="It's a…"><button class="btn" id="gs">Send</button></div>`, () => {
     const fig = partialEl(t.parts.filter(Boolean), 500); fig.querySelectorAll('.blank').forEach(b => b.remove());
     const n = t.parts.length; Object.assign(fig.style, { height: 'auto', aspectRatio: `4 / ${3 * n}`, width: `min(100%, ${(50 * 4 / (3 * n)).toFixed(1)}vh)`, margin: '0 auto' }); $('#pv').append(fig);
-    const f = $('#g'); keep(f, 'guess' + t.id);
+    const f = $('#g'); keep(f, 'guess' + t.id); f.addEventListener('input', () => f.value.trim() && sendDraft({ task: t.id, text: f.value }));
     const go = () => { const v = f.value.trim(); if (!v) return f.focus(); act('guess', { task: t.id, text: v }); buzz(15); };
     $('#gs').onclick = go; f.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
   });
@@ -394,7 +418,7 @@ function watch() {
     ${g ? `<div class="score">+${g}</div><p class="muted">${B.f[w].owner === S.me.id ? 'Yours won!' : mine ? 'Yours lost, but its votes still score.' : 'Something you made was in the winner.'}</p>`
       : `<p class="muted">${B.f[w].owner === 'house' ? 'The House takes the points.' : mine ? 'Yours lost.' : B.myVote === w ? 'You called it.' : 'Look at the TV.'}</p>`}</div>${throwPad()}`, wireThrows);
 }
-const SHOUTS = ['Look at it!', 'Obviously mine.', 'No contest.', 'Trust me.', 'Mine has a plan.', 'Yours looks scared.'];
+const SHOUTS = ['Look at it!', 'Mine is packing.', 'Trust me, I’m sober.', 'Daddy’s home.', 'Yours looks scared.', 'Respect the craft.'];
 function vote() {
   const B = S.bout;
   if (B.mine.length) {
@@ -414,7 +438,7 @@ function vote() {
   if (S.phase === 'intro') return screen(`${qBox(B)}<p class="muted" style="text-align:center;margin-bottom:12px">Voting opens in a moment. Meanwhile:</p>${throwPad()}`, wireThrows);
   screen(`${qBox(B)}<div class="vote">${[0, 1].map(s => `<button class="s${s} ${B.myVote === s ? 'picked' : B.myVote != null ? 'dim' : ''}" data-v="${s}"><small>${s ? 'Blue' : 'Red'}</small><span class="disp">${esc(B.f[s].name)}</span></button>`).join('')}</div>
     ${B.myVote != null ? '<p class="muted" style="text-align:center;margin-top:10px">Vote in. You can still switch.</p>' : ''}
-    ${B.myVote != null && S.mode === 'telephone' ? `<b style="display:block;margin-top:14px">Shout for ${esc(B.f[B.myVote].name)}</b><div class="shouts" style="margin-top:8px">${['Look at it!', 'No contest.', 'Trust me.', 'Yours looks scared.'].map(t => `<button data-shout="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}`, () => {
+    ${B.myVote != null && S.mode === 'telephone' ? `<b style="display:block;margin-top:14px">Shout for ${esc(B.f[B.myVote].name)}</b><div class="shouts" style="margin-top:8px">${['Look at it!', 'It’s packing.', 'Daddy’s home.', 'Yours looks scared.'].map(t => `<button data-shout="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}`, () => {
     app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { act('vote', { side: +b.dataset.v }); buzz(20); });
     app.querySelectorAll('[data-shout]').forEach(b => b.onclick = () => { act('shout', { side: B.myVote, text: b.dataset.shout }); buzz(15); });
   });

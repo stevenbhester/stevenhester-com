@@ -141,6 +141,8 @@ async function cardImage(f, mode = window.MODE || 'fighters') {
   const M = MODES[mode], cv = document.createElement('canvas'); cv.width = 800; cv.height = 1100; const g = cv.getContext('2d');
   const disp = px => `${px}px "Futura-CondensedExtraBold","Futura Condensed ExtraBold",Impact,"Roboto Condensed",sans-serif`;
   g.fillStyle = f.round === 2 ? '#d6e3ff' : '#ffd9dc'; g.fillRect(0, 0, 800, 1100); g.fillStyle = INK; g.fillRect(0, 840, 800, 260);
+  // The drawing sits on white, like the canvas it was drawn on.
+  g.fillStyle = '#fff'; g.beginPath(); M.row ? g.roundRect(30, 315, 740, 210, 18) : g.roundRect(205, 20, 390, 830, 18); g.fill();
   for (let i = 0; i < 3; i++) {
     const t = document.createElement('canvas'); t.width = 800; t.height = 600; paint(t, await getPart(f[TYPES[i]]));
     if (M.row) g.drawImage(t, 40 + i * 240, 330, 240, 180); else g.drawImage(t, 220, 30 + i * 270, 360, 270);
@@ -149,6 +151,6 @@ async function cardImage(f, mode = window.MODE || 'fighters') {
   fit(f.name.toUpperCase(), 940, 84, '#ffd400');
   const c = f.credits || {}; g.font = '26px -apple-system,Roboto,sans-serif'; g.fillStyle = '#cfc9e6';
   g.fillText(M.parts.map((p, i) => `${p[0].toUpperCase() + p.slice(1)}: ${c[TYPES[i]] || '?'}`).join('   '), 400, 1000, 740);
-  g.fillText(`Built by ${f.ownerName || '?'}   ${f.wins} ${f.wins === 1 ? 'win' : 'wins'}   Wrong Legs`, 400, 1050, 740);
+  g.fillText(`${mode === 'telephone' ? '' : 'Built by '}${f.ownerName || '?'}   ${f.wins} ${f.wins === 1 ? 'win' : 'wins'}   Wrong Legs`, 400, 1050, 740);
   return cv.toDataURL('image/png');
 }

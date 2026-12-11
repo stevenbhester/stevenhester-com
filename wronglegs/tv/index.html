@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wrong Legs</title>
-<script src="../qrcode.js?v=1796874791"></script>
-<script src="../shared.js?v=1796874791"></script>
-<script src="../audio/tracks.js?v=1796874791"></script>
+<script src="../qrcode.js?v=1796961132"></script>
+<script src="../shared.js?v=1796961132"></script>
+<script src="../audio/tracks.js?v=1796961132"></script>
 <style>
 :root {
   --ink: #1b1533; --paper: #fff6e5; --yellow: #ffd400; --red: #e5383b; --blue: #2b59ff; --pink: #ffd9dc; --sky: #d6e3ff;
@@ -64,6 +64,8 @@ body { background: var(--ink); color: var(--ink); font-family: var(--body); curs
 
 /* fighters: three stacked 4:3 parts */
 .fighter { position: relative; display: flex; flex-direction: column; aspect-ratio: 4 / 9; height: 100%; }
+/* Drawings sit on white, like the phone canvas they were drawn on, so no pen color can vanish into the background. */
+.fighter { background: #fff; border-radius: 1rem; box-shadow: 0 .3rem 0 rgba(27,21,51,.12); }
 .fighter .part { display: block; width: 100%; height: auto; flex: none; }
 .fighter.row { flex-direction: row; aspect-ratio: 4 / 1; height: auto; width: 100%; align-items: center; }
 .fighter.row .part { width: 33.34%; }
@@ -168,6 +170,10 @@ body { background: var(--ink); color: var(--ink); font-family: var(--body); curs
 @keyframes fade { to { opacity: 0; } }
 .title-flag { position: absolute; left: 50%; top: 1rem; transform: translateX(-50%); font-family: var(--disp); color: var(--ink); background: var(--yellow); padding: .3rem 1rem; font-size: 1.6rem; border-radius: .3rem; z-index: 6; }
 
+/* extra time */
+.morevote { width: 100%; text-align: center; font-weight: 800; font-size: 1.5rem; color: var(--yellow); margin-bottom: .6rem; }
+.morebang { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); background: var(--yellow); color: var(--ink); font-size: 6rem; padding: 1.5rem 3rem; border-radius: 1.4rem; z-index: 50; animation: pop .5s cubic-bezier(.3,1.6,.6,1) both; box-shadow: 0 .8rem 0 rgba(0,0,0,.25); }
+
 /* telephone reveal */
 .reveal { background: var(--ink); color: var(--paper); display: grid; grid-template-columns: 1fr 1.15fr; gap: 3rem; padding: 6rem 4rem 2.5rem; }
 .rv-left { background: var(--pink); border-radius: 1.4rem; display: grid; place-items: center; padding: 1.5rem; }
@@ -242,11 +248,20 @@ function listen() {
   es?.close(); es = new EventSource(`${API}/events?c=${TV.code}&tv=${TV.tv}`);
   es.addEventListener('state', e => { S = JSON.parse(e.data); S.at = Date.now(); window.MODE = S.mode; $('.offline')?.remove(); render(); music(); });
   es.addEventListener('shout', e => showShout(JSON.parse(e.data)));
+  es.addEventListener('moretime', e => { const d = JSON.parse(e.data); sfx.bell(); say(`The room wants more time. ${d.secs} more seconds!`, { queue: false }); const b = document.createElement('div'); b.className = 'morebang disp'; b.textContent = `+${d.secs} seconds!`; document.body.append(b); setTimeout(() => b.remove(), 2600); });
   es.addEventListener('throw', e => throwAt(JSON.parse(e.data)));
   es.addEventListener('mash', e => { if (S?.bout) { S.bout.mash = JSON.parse(e.data); updTug(); } });
   es.addEventListener('gone', () => { localStorage.removeItem('wl:screen'); es.close(); boot(); });
   es.onerror = () => { if (!$('.offline')) document.body.insertAdjacentHTML('beforeend', '<div class="offline">Reconnecting to the game…</div>'); };
+  es.addEventListener('state', () => heard = Date.now());
+  es.addEventListener('ping', e => { heard = Date.now(); if (S && JSON.parse(e.data).v > S.v) TVRECONNECT(); });
 }
+// Stay in sync: reconnect if the check-ins say we missed an update, or if nothing has arrived for a while.
+let heard = Date.now();
+const TVRECONNECT = () => { heard = Date.now(); listen(); };
+setInterval(() => { if (es && TV && Date.now() - heard > 12000) TVRECONNECT(); }, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && TV) TVRECONNECT(); });
+
 const host = (act, b = {}) => post('/act', { code: TV.code, tv: TV.tv, act, ...b });
 
 // ---------- sound: synthesized, plus the announcer ----------
@@ -416,7 +431,9 @@ function marquee() {
   }, 1100);
 }
 
-function waitingChips(ids) { return ids.map(id => P(id)).filter(Boolean).map(p => chip(p, p.done ? 'done' : '').replace('</div>', p.done ? ' <span class="tick">✓</span></div>' : '</div>')).join(''); }
+// Extra-time vote, under the player chips while drawing.
+const moreLine = () => S.more && S.more.n && S.more.used < S.more.max ? `<div class="morevote">⏱ ${S.more.n} of ${S.more.need} want ${S.more.secs} more seconds</div>` : '';
+function waitingChips(ids) { return moreLine() + ids.map(id => P(id)).filter(Boolean).map(p => chip(p, p.done ? 'done' : '').replace('</div>', p.done ? ' <span class="tick">✓</span></div>' : '</div>')).join(''); }
 function draw(fresh) {
   const t = TYPES[S.round === 1 ? S.step : -1], M = MODES[S.mode];
   if (S.chain) return chainScreen(fresh, 'draw');
@@ -520,15 +537,18 @@ function ring(fresh) {
 function intro(B) {
   const n = (f, s) => s ? `or ${f.name}?` : `${f.name}...`;
   say(`${B.title ? 'The championship! ' : ''}${MODES[S.mode].stem.replace('…', '')} ${B.q}?`, { queue: false }); sfx.drum(2.2);
-  later(3400 / S.speed, () => { $('#ev').classList.remove('big'); sfx.whoosh(); });
-  [0, 1].forEach(s => later((4000 + s * 2800) / S.speed, () => {
+  later(3000 / S.speed, () => { $('#ev').classList.remove('big'); sfx.whoosh(); });
+  [0, 1].forEach(s => later((3400 + s * 2200) / S.speed, () => {
     $('#fw' + s).classList.add('in'); [0, .45, .9].forEach(d => sfx.thud(d));
-    later(1500, () => { $('#c' + s).classList.add('named'); $('#fw' + s + ' .fighter').classList.add('live'); });
+    later(900 / S.speed, () => { $('#c' + s).classList.add('named'); $('#fw' + s + ' .fighter').classList.add('live'); });
     say(n(B.f[s], s));
   }));
-  later(9000 / S.speed, () => { $('#vs').style.opacity = 1; sfx.bell(); });
+  later(6800 / S.speed, () => { $('#vs').style.opacity = 1; sfx.bell(); });
 }
+// Whatever the intro didn't get to (short intro, slow TV), show it all once the fight is on.
+const showAll = () => { $('#ev')?.classList.remove('big'); [0, 1].forEach(s => { $('#fw' + s)?.classList.add('in'); $('#c' + s)?.classList.add('named'); $('#fw' + s + ' .fighter')?.classList.add('live'); }); const v = $('#vs'); if (v) v.style.opacity = 1; };
 function enter(B) {
+  if (S.phase !== 'intro') showAll();
   if (S.phase === 'vote') say('Vote now!');
   if (S.phase === 'mash') {
     hush(); $('#mid').innerHTML = `<div class="banner disp" style="top:22%">Dead heat!</div><div class="tug"><div class="a" style="flex-grow:1"></div><div class="b" style="flex-grow:1"></div></div><div class="center-msg" id="mm"><div class="disp">Mash your phone!</div><p>Makers and voters: tap as fast as you can for your side.</p></div>`;
