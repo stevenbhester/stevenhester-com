@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffd400">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Wrong Legs</title>
-<script src="shared.js?v=1796961132"></script>
+<script src="shared.js?v=1796961248"></script>
 <style>
 :root {
   --ink: #1b1533; --paper: #fff6e5; --yellow: #ffd400; --red: #e5383b; --blue: #2b59ff; --pink: #ffd9dc; --sky: #d6e3ff;
@@ -171,13 +171,15 @@ function home(msg) {
     ${last && last.code !== code ? `<button class="btn ink wide" id="rejoin" hidden>Rejoin game ${esc(last.code)}</button>` : ''}
     <label class="stack" style="gap:6px"><b>Your name</b><input class="field" id="name" maxlength="12" autocomplete="off" placeholder="Name" value="${esc(store.get('wl:name') || '')}"></label>
     <div><b>Your icon</b><div class="emojis" id="emojis" style="margin-top:6px">${EMOJI.map(e => `<button data-e="${e}" class="${e === em ? 'on' : ''}">${e}</button>`).join('')}</div></div>
-    <div class="panel stack"><b>Game code (it's on the TV)</b><div class="row"><input class="field code-field grow" id="code" maxlength="8" placeholder="ABCD" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${esc(code)}"><button class="btn" id="go">Join</button></div></div>
+    <div class="panel stack"><b>Game code (it's on the TV)</b><div class="row"><input class="field code-field grow" id="code" placeholder="ABCD" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${esc(code)}"><button class="btn" id="go">Join</button></div></div>
     <p class="muted" style="font-size:14px">Hosting? Open <b>${esc(location.host + location.pathname.replace(/\/$/, ''))}/tv</b> on the TV or laptop. The first person to join here runs the game.</p>
   </div>`;
   let pick = em;
   $('#emojis').onclick = e => { const b = e.target.closest('button'); if (!b) return; pick = b.dataset.e; store.set('wl:emoji', pick); $('#emojis .on')?.classList.remove('on'); b.classList.add('on'); buzz(8); };
   // Don't rewrite the box while typing: iPhones drop letters if the value changes mid-keystroke. Tidy it up on Join instead.
-  const c = $('#code'), codeOf = () => c.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  const c = $('#code'), codeOf = () => c.value.toUpperCase().replace(/[^A-Z]/g, '').slice(-4);
+  // A code left over from an old link would fill the box and block typing: tapping it selects it, so typing replaces it.
+  c.onfocus = () => setTimeout(() => c.select(), 0);
   c.onkeydown = e => e.key === 'Enter' && $('#go').click();
   $('#go').onclick = async () => {
     const name = $('#name').value.trim(); if (!name) { $('#name').focus(); return toast('Type your name first'); }
