@@ -71,7 +71,16 @@ const TT = (() => {
     const j = await api('/events');
     remember(j.events);
     if (j.graduation !== undefined) syncGrad(j.graduation);
+    if (j.revealed !== undefined) store.set('tt.revealed', JSON.stringify(j.revealed));
     return j.events.map(parse).sort((a, b) => a.at - b.at || a.id - b.id);
+  }
+
+  // ----- revealed awards: queued trophies that have been opened from the cabinet, { trophyKey: time } -----
+  function revealed() { try { return JSON.parse(store.get('tt.revealed')) || {}; } catch { return {}; } }
+  async function reveal(key) {
+    const j = await api('/reveal', { method: 'POST', body: { key } });
+    store.set('tt.revealed', JSON.stringify(j.revealed));
+    return j.revealed;
   }
 
   // ----- graduation: the moment she was done with tubes for good -----
@@ -278,5 +287,5 @@ const TT = (() => {
     return out;
   }
 
-  return { KID, PARENTS, OP, grad, gradSaved, graduate, ungraduate, menu, tickParts, tickHTML, longDate, REASONS, reasonName, reasonText, api, events, cached, remember, parse, askKey, stats, dur, durParts, dayStart, dayName, time, when, shortDate, toInput, sideName, kindName, cm, esc, toast, sky, STAR, MIN, HOUR, DAY, store };
+  return { KID, PARENTS, OP, revealed, reveal, grad, gradSaved, graduate, ungraduate, menu, tickParts, tickHTML, longDate, REASONS, reasonName, reasonText, api, events, cached, remember, parse, askKey, stats, dur, durParts, dayStart, dayName, time, when, shortDate, toInput, sideName, kindName, cm, esc, toast, sky, STAR, MIN, HOUR, DAY, store };
 })();

@@ -168,7 +168,15 @@ const TTA = (() => {
   }
 
   // ----- compute -----
-  function compute(evs, grad) {
+  // From this moment on, the award after a log is always one that log itself earned (or a sticker).
+  // Trophies earned at the same time as a better one wait in the queue, to be opened from the cabinet.
+  // Entries before it keep the old rule (queued ones were handed out on later logs), so past awards don't reshuffle.
+  const FRESH_ONLY_FROM = new Date('2026-12-12T03:00:00Z');
+
+  // shown: { trophyKey: time } for queued trophies already opened from the cabinet (defaults to what the server last sent).
+  // The result also carries .queue: trophies earned but not yet seen.
+  function compute(evs, grad, shown) {
+    shown = shown || TT.revealed();
     const out = [];
     const granted = new Map();    // key -> times
     const pending = new Map();    // one-time key -> { def, detail } waiting for a free entry
@@ -207,13 +215,16 @@ const TTA = (() => {
         if ((a.once || a.yearly) && (granted.has(key) || pending.has(key))) continue;
         const detail = a.check(c);
         if (!detail) continue;
-        if (a.once || a.yearly) pending.set(key, { def: a, detail, key });
+        if (a.once || a.yearly) pending.set(key, { def: a, detail, key, at: e.at });
         else now.push({ def: a, detail, key, fresh: true });
         if (a.once || a.yearly) justNow.add(key);
       }
-      // Earned by this very entry beats an older one waiting in line, at the same rarity.
-      const cands = [...now, ...[...pending.values()].map(p => ({ ...p, fresh: justNow.has(p.key) }))].sort((x, y) =>
-        RAR[y.def.rarity].n - RAR[x.def.rarity].n || (y.fresh ? 1 : 0) - (x.fresh ? 1 : 0));
+      // Only what this very entry earned can win now. (Before the switch, older ones waiting in line could too.)
+      const strict = e.at >= FRESH_ONLY_FROM;
+      const waiting = [...pending.values()].filter(p => (strict ? justNow.has(p.key) : justNow.has(p.key) || !shown[p.key]));
+      const cands = [...now, ...waiting.map(p => ({ ...p, fresh: justNow.has(p.key) }))].sort((x, y) =>
+        RAR[y.def.rarity].n - RAR[x.def.rarity].n || (y.fresh ? 1 : 0) - (x.fresh ? 1 : 0)
+        || (strict ? (y.def.once ? 1 : 0) - (x.def.once ? 1 : 0) : 0));       // at the same rarity, a first beats a record that can be won again
       let award;
       if (cands.length) {
         const w = cands[0];
@@ -239,6 +250,18 @@ const TTA = (() => {
       if (!run || run.side !== e.side) run = { side: e.side, start: e.at };
       if (lastDay !== dk) { c.bestStreak = Math.max(c.bestStreak, c.streak); lastDay = dk; }
     });
+
+    // Queued trophies opened from the cabinet count from the moment they were opened; the rest are the queue.
+    const queue = [];
+    for (const p of [...pending.values()]) {
+      if (!shown[p.key]) { queue.push(p); continue; }
+      pending.delete(p.key);
+      const n = (granted.get(p.def.id) || 0) + 1;
+      granted.set(p.key, 1); granted.set(p.def.id, n);
+      out.push({ id: p.def.id, def: p.def, detail: p.detail, n, at: new Date(shown[p.key]), revealed: true });
+    }
+    out.sort((a, b) => a.at - b.at);
+    out.queue = grad ? [] : queue.sort((a, b) => a.at - b.at);
 
     // Graduation: everything still locked is handed over at once, then the final trophy.
     if (grad) {

@@ -12,9 +12,20 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito:wght@400..800&display=swap" rel="stylesheet">
 <!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
-<link rel="stylesheet" href="../tt.css?v=20261207b">
+<link rel="stylesheet" href="../tt.css?v=20261211">
 <style>
   .wrap { padding-bottom: 60px; }
+  /* Queue: awards earned but not yet seen */
+  .queue { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; margin-bottom: 14px; padding: 16px; border-radius: var(--radius);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--sun) 30%, var(--surface)), color-mix(in srgb, var(--blush) 22%, var(--surface))); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .queue .q-t b { display: block; font: 600 20px/1.15 var(--display); }
+  .queue .q-t small { display: block; margin-top: 3px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .queue .big-btn { grid-column: 1 / -1; width: 100%; }
+  .q-cap { width: 46px; height: 58px; position: relative; animation: qWob 2.4s ease-in-out infinite; }
+  .q-cap::before { content: "✦"; position: absolute; inset: 0 0 48% 0; border-radius: 23px 23px 4px 4px / 28px 28px 4px 4px; border: 2px solid var(--line); background: var(--surface); display: grid; place-items: center; color: var(--sun); font-size: 16px; }
+  .q-cap i { position: absolute; inset: 52% 0 0 0; border-radius: 4px 4px 23px 23px / 4px 4px 26px 26px; background: linear-gradient(160deg, var(--peach), var(--blush)); }
+  @keyframes qWob { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-9deg); } 86% { transform: rotate(8deg); } 94% { transform: rotate(-4deg); } }
+  @media (prefers-reduced-motion: reduce) { .q-cap { animation: none; } }
   .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
   .summary .card { margin: 0; padding: 12px; text-align: center; }
   .summary b { display: block; font: 600 26px/1 var(--display); }
@@ -100,8 +111,8 @@
   <div id="main"><div class="empty">Loading…</div></div>
 </div>
 
-<script src="../tt.js?v=20261207b"></script>
-<script src="../tt-awards.js?v=20261207b"></script>
+<script src="../tt.js?v=20261211"></script>
+<script src="../tt-awards.js?v=20261211"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -126,6 +137,10 @@
     let h = (ult
       ? `<a class="ult got" href="../tubefree/"><span class="um">${TTA.ULT.icon}</span><span class="ut"><small>THE FINAL TROPHY ✦ MYTHIC</small><b>${esc(TTA.ULT.name)}</b><em>${esc(TT.longDate(ult.at))}. Watch the celebration.</em></span><span class="ua">›</span></a>`
       : `<a class="ult" href="../tubefree/"><span class="um">🔒</span><span class="ut"><small>THE FINAL TROPHY</small><b>? ? ?</b><em>Sealed until ${esc(TT.OP)}</em></span><span class="ua">›</span></a>`)
+      + (awards.queue.length ? `<section class="queue">
+        <div class="q-cap" aria-hidden="true"><i></i></div>
+        <div class="q-t"><b>${awards.queue.length} earned award${awards.queue.length === 1 ? '' : 's'} waiting</b><small>Earned on a log that showed a different one. Open them one at a time.</small></div>
+        <button class="big-btn" id="pullBtn" type="button">Reveal one</button></section>` : '')
       + `<section class="summary">
       <div class="card"><b>${awards.length}</b><span>awards won</span></div>
       <div class="card"><b>${gotA}<small style="font-size:.5em;color:var(--muted)">/${ach.length}</small></b><span>trophies</span></div>
@@ -174,6 +189,17 @@
       p.innerHTML = `<div><div class="m">${a.secret ? '❓' : a.icon}</div><h3>${a.secret ? 'Secret trophy' : esc(a.name)}</h3><p>${a.secret ? 'Keep logging to find out…' : esc(a.hint)}</p><p style="margin-top:8px;font-size:12px">${TTA.RAR[a.rarity].label} · tap to close</p></div>`;
       p.onclick = () => p.remove(); document.body.appendChild(p);
     });
+    // Reveal one queued award, picked at random. It's saved first, so once seen it stays seen on both phones.
+    const pullBtn = $('pullBtn');
+    if (pullBtn) pullBtn.onclick = async () => {
+      TTA.unlock();
+      const q = awards.queue, p = q[Math.floor(Math.random() * q.length)];
+      pullBtn.disabled = true; pullBtn.textContent = 'Opening…';
+      try {
+        const shown = await TT.reveal(p.key);
+        TTA.reveal({ id: p.def.id, def: p.def, detail: p.detail, n: 1, at: new Date(shown[p.key]), revealed: true }, { onClose: render });
+      } catch (err) { TT.toast("Couldn't open it: " + err.message, { err: true }); render(); }
+    };
     const more = $('more'); if (more) more.onclick = () => { showAll = true; render(); };
   }
 

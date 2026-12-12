@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito:wght@400..800&display=swap" rel="stylesheet">
 <!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
-<link rel="stylesheet" href="tt.css?v=20261207b">
+<link rel="stylesheet" href="tt.css?v=20261211">
 <style>
   .timers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
   .timer { padding: 14px 14px 12px; margin: 0; position: relative; overflow: hidden; }
@@ -246,8 +246,8 @@
 
 <div class="dock log-ui"><button class="big-btn" id="logBtn" type="button" disabled>Pick new or same</button></div>
 
-<script src="tt.js?v=20261207b"></script>
-<script src="tt-awards.js?v=20261207b"></script>
+<script src="tt.js?v=20261211"></script>
+<script src="tt-awards.js?v=20261211"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -362,13 +362,16 @@
     const body = { at: current().toISOString(), kind: st.kind, side: st.side, reason: st.reasons.join(','), length_cm: st.len, note };
     try {
       const { event } = await TT.api('/events', { method: 'POST', body });
+      const queuedBefore = TTA.compute(evs).queue.length;
       evs.push(TT.parse(event)); evs.sort((a, b) => a.at - b.at || a.id - b.id);
       TT.remember(evs);
       const wasNew = st.kind === 'new';
       st.at = null; st.kind = null; st.reasons = []; $('note').value = ''; st.len = null; $('len').value = lenStart();
       if (navigator.vibrate) navigator.vibrate([15, 40, 15]);
-      const award = TTA.forEvent(TTA.compute(evs), event.id);
-      const done = () => TT.toast(wasNew ? 'New tube logged ✦' : 'Re-drop logged ✦', {
+      const awards = TTA.compute(evs), award = TTA.forEvent(awards, event.id);
+      // If this log earned more than the one award shown, say how many went to the queue in the cabinet.
+      const extra = awards.queue.length - queuedBefore;
+      const done = () => TT.toast((wasNew ? 'New tube logged ✦' : 'Re-drop logged ✦') + (extra > 0 ? ` +${extra} queued 🏆` : ''), {
         action: 'Undo', ms: 9000, onAction: async () => {
           try {
             await TT.api('/events/' + event.id, { method: 'DELETE' });
