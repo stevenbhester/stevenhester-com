@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snuffed: a fantasy Survivor league for friends and family</title>
+<meta name="description" content="Draft castaways, set a lineup and cast 10 parchments a week on who goes home. A free browser game for your friends and family, with no email needed.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Snuffed: a fantasy Survivor league for friends and family">
+<meta property="og:description" content="Draft castaways, set a lineup and cast 10 parchments a week on who goes home. Free, in the browser.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#100d0a">
+<!-- <link rel="canonical" href="https://stevenhester.com/survivor/"> -->
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Piedra&family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&family=Permanent+Marker&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #100d0a; --p-surface: #1c1712; --p-ink: #f3ecdf; --p-muted: #a89e8e;
+  --p-accent: #ff7a2f; --p-accent-ink: #100d0a; --p-action: #ff7a2f; --p-action-ink: #100d0a;
+  --p-inv-bg: #ecdcb8; --p-inv-surface: #dccaa2; --p-inv-ink: #2a1d12; --p-inv-muted: #6b5a45;
+  --p-inv-accent: #2a1d12; --p-inv-accent-ink: #ecdcb8; --p-inv-action: #2a1d12; --p-inv-action-ink: #ecdcb8;
+  --font-display: "Piedra", "Impact", "Geist", system-ui, sans-serif;
+  --font-text: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-hand: "Permanent Marker", "Geist", system-ui, sans-serif;
+  --display-weight: 400;
+  --display-tracking: .01em;
+  --display-tracking-xl: .01em;
+  --fire-1: #ffd166; --fire-2: #ff7a2f; --fire-3: #d6311f;
+  --flame: linear-gradient(180deg, #ffd166 8%, #ff7a2f 52%, #d6311f 96%);
+  --paper: #ecdcb8; --paper-ink: #2a1d12;
+  --tribe-gold: #e0b12a; --tribe-purple: #9a5bd0; --tribe-red: #d6452f; --tribe-blue: #2f6fe0;
+}
+</style>
+<link rel="stylesheet" href="landing.css">
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/window/fragment.css">
+<link rel="stylesheet" href="assets/ui/toggles/fragment.css">
+<link rel="stylesheet" href="assets/ui/slider/fragment.css">
+<link rel="stylesheet" href="assets/ui/stat/fragment.css">
+<link rel="stylesheet" href="assets/ui/notify/fragment.css">
+<link rel="stylesheet" href="assets/ui/checklist/fragment.css">
+<link rel="stylesheet" href="assets/ui/search/fragment.css">
+<link rel="stylesheet" href="assets/ui/doc/fragment.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/pinned-chapters/moment.js">
+<!-- page CSS: only what sits inside a visual and the kit lacks, and one --p-h per card group -->
+<style>
+  /* one --p-h per card group */
+  #items .panel, #trades .panel { --p-h: 312px; }
+  #points .panel { --p-h: 446px; }
+  #join .panel { --p-h: 236px; }
+  @media (min-width: 640px) and (max-width: 1023px) { #join .panel { --p-h: 168px; } }
+  @media (max-width: 639px) { #items .panel, #trades .panel { --p-h: 300px; } #points .panel { --p-h: 280px; } #join .panel { --p-h: 200px; } }
+  /* the week's steps at rest (tablet, phone, reduced motion): each drawn card stands whole on its ground, and the
+     section keeps the two screens it declares; the points stack to two screens on a tablet */
+  #week:not(.is-live) .mo-pc__visual--lit { aspect-ratio: auto; }
+  main > #week:not(.is-live) { min-height: 200vh; min-height: 200svh; }
+  @media (max-width: 639px) { main > #week:not(.is-live) { min-height: 200lvh; } }
+  @media (min-width: 640px) and (max-width: 1023px) { #points { --h: 2; } }
+  /* the name in the close: the capitals stand above the line box the kit sets, so nothing clips them */
+  .close__word { overflow: visible; overflow-x: clip; }
+  /* the sign-in panel (booking-form's panel on the alt ground); under 1024 the form stands on the page's lines */
+  .join__panel { background: var(--g-alt, var(--surface)); border-radius: var(--r-lg); padding: var(--s-7); display: grid; gap: var(--s-5); align-content: start; }
+  @media (max-width: 1023px) { .join__panel { background: none; border-radius: 0; padding: 0; } }
+</style>
+</head>
+<body>
+<!-- type: software (site-kind software): a browser game whose own screens are the thing to show
+     deal: hero centred (replaced on the user's word by a split with the council scene: torch, votes, count), nav nav-centre, close close-word, footer footer-dark, rhythm dark-band (points), buttons solid, mark initial, grounds none kept (the dealt bg-band and bg-dots changed their sections' heights), effect silk-folds (dropped with the app window)
+     moments: pinned-chapters (week)
+     plan: hero (1 screen): what it is, for whom, the league window
+           week (2 screens, pinned-chapters): the three things a player does each week
+           items (1 screen, a card pair): idols and extra votes
+           trades (1 screen, a card pair): trades and free agents
+           points (1 screen, the inverse band): every score, as rows
+           join (1 screen): the sign-in form, join or start
+           footer.closing (1 screen): close-word, footer-dark -->
+
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><svg class="flame" viewBox="0 0 100 130" aria-hidden="true"><path class="flame__out" d="M50 2C62 30 92 52 86 88c-4 26-20 40-36 40s-32-14-36-40C10 60 34 44 50 2Z"/><path class="flame__mid" d="M50 34c8 18 28 32 24 58-3 20-14 30-24 30s-21-10-24-30c-3-20 16-34 24-58Z"/><path class="flame__in" d="M50 68c4 10 14 20 12 34-2 11-7 16-12 16s-10-5-12-16c-2-12 8-22 12-34Z"/></svg>Snuffed</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#week">Week</a></div>
+      <div class="nav__item">
+        <a class="nav__link" href="#items">Items <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Items</p>
+              <a href="#items">Idols<span>Park one on a castaway</span></a>
+              <a href="#items">Extra votes<span>15 parchments for a week</span></a>
+              <a href="#items">Journeys<span>For the week's lowest score</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">League</p>
+              <a href="#trades">Trades<span>Castaways and items</span></a>
+              <a href="#trades">Free agents<span>Lowest score claims first</span></a>
+              <a href="#week">Duels<span>4 points for the win</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#points">Points</a></div>
+      <div class="nav__item"><a class="nav__link" href="#join" data-mode="start">Commissioners</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="#join" data-league-link>Join a league</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--split hero--council" data-enter aria-labelledby="hero-h">
+    <div class="wrap">
+      <div class="hero-text grid hero-split">
+        <div class="hero-copy span-7">
+          <a class="pill" href="#join"><span>Survivor 51 replay built in</span><span class="muted">Episodes 1 to 12</span></a>
+          <h1 id="hero-h" data-enter-whole><span>Outdraft.</span> <span>Outvote.</span> <span class="flame-text">Outlast.</span></h1>
+          <p class="hero__lead">Fantasy Survivor for your friends and family. Draft castaways, cast <b>10 parchments</b> a week on who goes home, and play idols of your own.</p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="#join" data-league-link>Join a league<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+            <a class="btn btn--secondary" href="#join" data-mode="start">Start a league</a>
+          </div>
+        </div>
+        <div class="hero-visual council span-5 start-8" role="img" aria-label="Tribal council: a torch burns beside your parchment votes, two for Brady and one for Alexis, as the count reaches 10">
+          <div class="council__glow" aria-hidden="true"></div>
+          <div class="council__sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <svg class="torch flame" viewBox="0 0 120 420" aria-hidden="true">
+            <rect class="torch__pole" x="52" y="150" width="16" height="270" rx="5"/>
+            <path class="torch__wrap" d="M50 196l20 12M50 222l20 12M50 248l20 12M50 274l20 12"/>
+            <path class="torch__bowl" d="M30 122h60l-10 36H40z"/>
+            <rect class="torch__band" x="38" y="150" width="44" height="9" rx="2"/>
+            <g transform="translate(10 0)"><path class="flame__out" d="M50 2C62 30 92 52 86 88c-4 26-20 40-36 40s-32-14-36-40C10 60 34 44 50 2Z"/><path class="flame__mid" d="M50 34c8 18 28 32 24 58-3 20-14 30-24 30s-21-10-24-30c-3-20 16-34 24-58Z"/><path class="flame__in" d="M50 68c4 10 14 20 12 34-2 11-7 16-12 16s-10-5-12-16c-2-12 8-22 12-34Z"/></g>
+          </svg>
+          <div class="council__votes" aria-hidden="true">
+            <div class="slip slip--1"><span class="slip__n">Parchment 1 of 10</span><span class="slip__name">Brady</span></div>
+            <div class="slip slip--2"><span class="slip__n">Parchment 2 of 10</span><span class="slip__name">Alexis</span></div>
+            <div class="slip slip--3"><span class="slip__n">Parchment 3 of 10</span><span class="slip__name">Brady</span></div>
+          </div>
+          <div class="council__tally" aria-hidden="true"><span class="tally__count flame-text"></span><span class="tally__label">parchments cast</span></div>
+          <p class="sticker" aria-hidden="true">The tribe has spoken.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="week" style="--h: 2" data-moment="pinned-chapters" aria-labelledby="week-h">
+    <div class="wrap mo-pc__grid">
+      <div class="mo-pc__text">
+        <h2 id="week-h">Come on in.</h2>
+        <p class="scribble">3 moves, every episode</p>
+        <ol class="mo-pc__steps">
+          <li class="mo-pc__step">
+            <h3>Pick your 3 starters</h3>
+            <p>Start 3 of your 4 castaways and name a captain, who scores double. Choose well: a starter who is voted out costs you 3 points.</p>
+            <figure class="mo-pc__visual mo-pc__visual--lit" role="img" aria-label="A lineup card with three castaways starting and one on the bench">
+              <div class="ui ui-panel ui-toggles" data-ui="toggles" aria-hidden="true">
+                <div class="ui-head">
+                  <svg class="ui-icon ui-toggles__ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 13 4v3.6c0 3-2.1 5.4-5 6.6-2.9-1.2-5-3.6-5-6.6V4z"/><path d="m5.8 8 1.6 1.6 3-3.2"/></svg>
+                  <div class="ui-title">Your lineup</div>
+                  <span class="ui-spacer"></span>
+                  <div class="ui-meta" data-tg-count>3 of 4 starting</div>
+                </div>
+                <ul class="ui-toggles__list">
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Jelly</span><span class="ui-tg__sub">Toka, captain, scores double</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Start Jelly" tabindex="-1"><i></i></button></li>
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Ori</span><span class="ui-tg__sub">Savu, starting</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Start Ori" tabindex="-1"><i></i></button></li>
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Maggie</span><span class="ui-tg__sub">Toka, starting</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Start Maggie" tabindex="-1"><i></i></button></li>
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Rob</span><span class="ui-tg__sub">Savu, on the bench</span></span><button class="ui-switch" type="button" role="switch" aria-checked="false" aria-label="Start Rob" tabindex="-1"><i></i></button></li>
+                </ul>
+              </div>
+            </figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>Cast 10 parchments</h3>
+            <p>Stack all 10 on one name or spread them around. Every parchment on the castaway who goes home scores a point. Two yes or no calls ride on the same card.</p>
+            <figure class="mo-pc__visual mo-pc__visual--lit" role="img" aria-label="A vote card with 10 parchments split 6 and 4 between two castaways">
+              <div class="ui ui-panel ui-slider" data-ui="slider" aria-hidden="true">
+                <div class="ui-slider__head">
+                  <span class="ui-slider__ico" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="4" cy="4" r="1.1"/><circle cx="8" cy="4" r="1.1"/><circle cx="12" cy="4" r="1.1"/><circle cx="4" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="4" cy="12" r="1.1"/><circle cx="8" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/></svg></span>
+                  <span class="ui-slider__name"><span class="ui-title">Tribal council</span><span class="ui-meta">10 to cast</span></span>
+                  <span class="ui-spacer"></span>
+                  <span class="ui-slider__reset">Clear</span>
+                </div>
+                <div class="ui-slider__row">
+                  <div class="ui-slider__top"><span>On Brady</span><output data-slider-val>6</output></div>
+                  <div class="ui-slider__track" data-slider-track style="--v:0.6"><i class="ui-slider__fill"></i><i class="ui-slider__thumb"></i></div>
+                </div>
+                <div class="ui-slider__row">
+                  <div class="ui-slider__top"><span>On Alexis</span><output>4</output></div>
+                  <div class="ui-slider__track" style="--v:0.4"><i class="ui-slider__fill"></i><i class="ui-slider__thumb"></i></div>
+                </div>
+                <div class="ui-slider__seg" role="group" aria-label="How to cast">
+                  <span>Stack</span><span class="is-on">Spread</span><span>Clear</span>
+                </div>
+              </div>
+            </figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>The tribe has spoken</h3>
+            <p>Your commissioner locks the episode, then reveals it. Points land for every castaway and every parchment, and beating your duel rival adds 4.</p>
+            <figure class="mo-pc__visual mo-pc__visual--lit" role="img" aria-label="A points card: 31 points in week 6, with a bar for each week so far">
+              <div class="ui ui-panel ui-stat" data-ui="stat" data-values="18,22,15,27,24,31" data-prev="12,16,11,19,17,22" aria-hidden="true">
+                <div class="ui-stat__head">
+                  <div class="ui-stat__top">
+                    <span class="ui-stat__label">Your points this week</span>
+                    <span class="ui-stat__range">Week 6<svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></span>
+                  </div>
+                  <div class="ui-stat__line">
+                    <span class="ui-stat__num" data-stat-num>31</span>
+                    <span class="ui-chip ui-chip--plain ui-stat__delta"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 9.5v-7M3 5.5l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>4 duel</span>
+                    <span class="ui-stat__sub">vs. 24 in week 5</span>
+                  </div>
+                </div>
+                <div class="ui-stat__chart">
+                  <svg class="ui-stat__svg" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="ui-stat__grid" d="M0 30.5H400M0 60.5H400M0 90.5H400"/>
+                    <path class="ui-stat__cover" fill-rule="evenodd" d=""/>
+                    <g class="ui-stat__bars"></g>
+                  </svg>
+                  <div class="ui-stat__axis" aria-hidden="true"><span>Week 1</span><span>Week 3</span><span>Week 6</span></div>
+                </div>
+              </div>
+            </figure>
+          </li>
+        </ol>
+      </div>
+      <div class="mo-pc__visuals frame"></div>
+    </div>
+  </section>
+
+  <section class="section" id="items" style="--hm: 2" aria-labelledby="items-h">
+    <div class="wrap">
+        <div class="section-head">
+          <h2 id="items-h">Idols are in play. <span class="muted">So are extra votes.</span></h2>
+        </div>
+        <div class="grid fill">
+          <article class="card card--row span-6">
+            <h3>Park an idol</h3>
+            <p>When a castaway you started finds an idol, you get one of your own. Park it on a castaway: if they are voted out, you pick a replacement.</p>
+            <div class="panel panel--flush" role="img" aria-label="League notices: you got an idol, you parked it on a castaway, another player parked theirs">
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:32px;--ay:calc(100% - 180px);--ay-sm:40px" data-ui-loop>
+                <div class="ui ui-notify" data-ui="notify" aria-hidden="true">
+                  <ul class="ui-notify__list" data-notify-list>
+                    <li class="ui-note"><span class="ui-avatar ui-note__av" data-tone="3">Y</span><span class="ui-note__text"><span class="ui-note__title">You got an idol<time>now</time></span><span class="ui-note__body">Your starter found one at camp</span></span><span class="ui-btn ui-btn--sm ui-note__btn">Park it</span></li>
+                    <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Idol parked on Jelly<time>2h</time></span><span class="ui-note__body">Covered if the vote goes her way</span></span></li>
+                    <li class="ui-note"><span class="ui-avatar ui-note__av" data-tone="2">M</span><span class="ui-note__text"><span class="ui-note__title">Mom parked her idol too<time>1d</time></span><span class="ui-note__body">Idols expire at the final five</span></span></li>
+                  </ul>
+                </div>
+              </div></div>
+            </div>
+          </article>
+          <article class="card card--row span-6">
+            <h3>Cast an extra vote</h3>
+            <p>An advantage becomes an extra vote: 5 more parchments, 15 in all, for one week. Post the week's lowest score and you come back from a journey with one.</p>
+            <div class="panel panel--flush" role="img" aria-label="A vote card with an extra vote in play: 15 parchments split 9 and 6">
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:288px;--ax:max(24px, 50% - 144px);--ay:40px;--ay-sm:24px">
+                <div class="ui ui-panel ui-slider" data-ui="slider" aria-hidden="true">
+                  <div class="ui-slider__head">
+                    <span class="ui-slider__ico" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="4" cy="4" r="1.1"/><circle cx="8" cy="4" r="1.1"/><circle cx="12" cy="4" r="1.1"/><circle cx="4" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="4" cy="12" r="1.1"/><circle cx="8" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/></svg></span>
+                    <span class="ui-slider__name"><span class="ui-title">Extra vote</span><span class="ui-meta">15 to cast</span></span>
+                    <span class="ui-spacer"></span>
+                    <span class="ui-slider__reset">Hold</span>
+                  </div>
+                  <div class="ui-slider__row">
+                    <div class="ui-slider__top"><span>On Brady</span><output data-slider-val>9</output></div>
+                    <div class="ui-slider__track" data-slider-track style="--v:0.6"><i class="ui-slider__fill"></i><i class="ui-slider__thumb"></i></div>
+                  </div>
+                  <div class="ui-slider__row">
+                    <div class="ui-slider__top"><span>On Alexis</span><output>6</output></div>
+                    <div class="ui-slider__track" style="--v:0.4"><i class="ui-slider__fill"></i><i class="ui-slider__thumb"></i></div>
+                  </div>
+                  <div class="ui-slider__seg" role="group" aria-label="What to do with the extra vote">
+                    <span>Hold</span><span class="is-on">Play</span><span>Trade</span>
+                  </div>
+                </div>
+              </div></div>
+            </div>
+          </article>
+        </div>
+    </div>
+  </section>
+
+  <section class="section" id="trades" style="--hm: 2" aria-labelledby="trades-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="trades-h">Wanna make a deal? <span class="muted">Your league is listening.</span></h2>
+      </div>
+      <div class="grid fill">
+        <article class="card card--row span-6">
+          <h3>Trade castaways and items</h3>
+          <p>Offer a castaway, an idol or an extra vote to anyone in your league. They can take the deal or leave it.</p>
+          <div class="panel panel--flush" role="img" aria-label="A list of trade offers between players, some open and some accepted">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:600px;--ax:max(24px, 50% - 300px);--ay:48px;--ay-sm:24px">
+              <div class="ui ui-panel ui-win" data-ui="window" data-open="Offered" data-work="Deciding" data-done="Accepted" aria-hidden="true">
+                <div class="ui-win__bar">
+                  <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="ui-win__crumb">Family league <i>/</i> <b>Trades</b></span>
+                  <span class="ui-spacer"></span>
+                </div>
+                <div class="ui-win__body">
+                  <nav class="ui-win__side" aria-hidden="true">
+                    <span class="ui-win__nav is-on"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M2.5 9h3l1 1.5h3l1-1.5h3"/><path d="M2.5 9 4 3.5h8L13.5 9v3.5h-11z"/></svg>Offers<em>3</em></span>
+                    <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg>Done<em>2</em></span>
+                  </nav>
+                  <div class="ui-win__main">
+                    <div class="ui-win__cols" aria-hidden="true"><span>From</span><span>The offer</span><span>Status</span><span>Sent</span></div>
+                    <ul class="ui-win__rows">
+                      <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">D</span><span class="ui-win__who">Dad</span><span class="ui-win__sub">An idol for Maggie</span><span class="ui-win__st" data-st>Offered</span><span class="ui-win__age">5m</span></li>
+                      <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">S</span><span class="ui-win__who">Sister</span><span class="ui-win__sub">Devin for Ori</span><span class="ui-win__st" data-st>Offered</span><span class="ui-win__age">1h</span></li>
+                      <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">N</span><span class="ui-win__who">Nana</span><span class="ui-win__sub">An extra vote for Brady</span><span class="ui-win__st" data-st>Offered</span><span class="ui-win__age">3h</span></li>
+                      <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">M</span><span class="ui-win__who">Mom</span><span class="ui-win__sub">Rob for Kristin</span><span class="ui-win__st is-done" data-st>Accepted</span><span class="ui-win__age">1d</span></li>
+                      <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">U</span><span class="ui-win__who">Uncle</span><span class="ui-win__sub">Alexis for an idol</span><span class="ui-win__st is-done" data-st>Accepted</span><span class="ui-win__age">2d</span></li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--row span-6">
+          <h3>Claim free agents</h3>
+          <p>Castaways nobody drafted are free agents. Claims settle once a week, lowest score first, so nobody is out of it.</p>
+          <div class="panel panel--flush" role="img" aria-label="A search for free agents with three castaways listed to claim">
+            <div class="stage stage--fade-b"><div class="at-rise fit to-edge" style="--fit-max:400px;--ax:max(24px, 50% - 200px);--ay:56px;--ay-sm:24px">
+              <div class="ui ui-panel ui-search" data-ui="search" aria-hidden="true">
+                <div class="ui-search__field">
+                  <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+                  <span class="ui-search__q"><span data-search-q>free agents</span><i class="ui-search__caret"></i></span>
+                  <kbd class="ui-search__kbd">Ctrl K</kbd>
+                </div>
+                <div class="ui-search__group">Castaways to claim</div>
+                <ul class="ui-search__list" data-search-list>
+                  <li class="ui-search__row is-sel"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg></span><span class="ui-search__t">Linnea, <b>free agent</b></span><span class="ui-search__m">Savu</span></li>
+                  <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg></span><span class="ui-search__t">Patt, <b>free agent</b></span><span class="ui-search__m">Toka</span></li>
+                  <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg></span><span class="ui-search__t">Eric, <b>free agent</b></span><span class="ui-search__m">Savu</span></li>
+                </ul>
+                <div class="ui-search__foot"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> to move</span><span><kbd>Enter</kbd> to claim</span></div>
+              </div>
+            </div></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="points" style="--hm: 2" aria-labelledby="points-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="points-h">Wanna know what you're playing for?</h2>
+        <p>Every point on the board. Castaway points count for your starters, and your own calls score beside them.</p>
+      </div>
+      <div class="grid grid--top">
+        <ul class="rows rows--spec span-3" aria-label="Castaway points">
+          <li><span class="rows__name">Survives the episode</span><span class="rows__value">+2</span></li>
+          <li><span class="rows__name">Voted out while started</span><span class="rows__value">&minus;3</span></li>
+          <li><span class="rows__name">Individual immunity</span><span class="rows__value">+5</span></li>
+          <li><span class="rows__name">Tribe immunity</span><span class="rows__value">+1</span></li>
+          <li><span class="rows__name">Reward</span><span class="rows__value">+2</span></li>
+          <li><span class="rows__name">Makes the merge</span><span class="rows__value">+3</span></li>
+          <li><span class="rows__name">Finds an idol or advantage</span><span class="rows__value">+2</span></li>
+          <li><span class="rows__name">Plays an idol</span><span class="rows__value">+4</span></li>
+        </ul>
+        <ul class="rows rows--spec span-3" aria-label="Finale points and your own calls">
+          <li><span class="rows__name">Reaches the final</span><span class="rows__value">+5</span></li>
+          <li><span class="rows__name">Wins the season</span><span class="rows__value">+15</span></li>
+          <li><span class="rows__name">Captain's points</span><span class="rows__value">Doubled</span></li>
+          <li><span class="rows__name">Parchment on who leaves</span><span class="rows__value">+1 each</span></li>
+          <li><span class="rows__name">Extra vote in play</span><span class="rows__value">15 parchments</span></li>
+          <li><span class="rows__name">Weekly duel win</span><span class="rows__value">+4</span></li>
+          <li><span class="rows__name">Season winner pick</span><span class="rows__value">25</span></li>
+          <li><span class="rows__name">Each week you wait, down to 5</span><span class="rows__value">&minus;2</span></li>
+        </ul>
+        <div class="span-6">
+          <div class="panel" role="img" aria-label="A week 6 score sheet that adds up to 31 points, with the captain's doubled points marked">
+            <div class="stage stage--fade-b"><div class="at-corner to-edge" style="--ax:40px;--ay:40px;--ay-sm:24px">
+              <div class="ui ui-doc" data-ui="doc" aria-hidden="true">
+                <article class="ui-doc__page">
+                  <div class="ui-doc__label">Family league, week 6</div>
+                  <div class="ui-doc__title">Your score sheet: 31 points</div>
+                  <div class="ui-doc__text">Your captain survived the vote, so her 2 points <mark class="ui-doc__mark is-on">count twice</mark>. Your second starter won individual immunity and played an idol.</div>
+                  <div class="ui-doc__text">Your third starter survived, won the reward and found an advantage. <mark class="ui-doc__mark" data-kind="Parchments" data-msg="6 of your 10 were on the castaway who left: 6 points." data-where="Your own calls">6 of your 10 parchments</mark> were on the castaway who left.</div>
+                  <div class="ui-doc__text">You beat Dad in the weekly duel for 4 more. Your winner pick stays open and loses 2 a week.</div>
+                  <div class="ui-doc__text">Next week your idol is still parked on your captain, and your extra vote is ready to play.</div>
+                </article>
+                <aside class="ui-doc__note ui-panel is-on" aria-live="polite">
+                  <div class="ui-doc__kind"><span class="ui-doc__dot"></span><span data-doc-kind>Captain</span></div>
+                  <div class="ui-doc__msg" data-doc-msg>Surviving scores 2. For a captain that is 4.</div>
+                  <div class="ui-doc__where" data-doc-where>Castaway points</div>
+                </aside>
+              </div>
+            </div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section g2m" id="join" aria-labelledby="join-h">
+    <div class="wrap grid grid--top">
+        <div class="span-5 stack-5">
+          <h2 id="join-h">Grab your <span class="flame-text">torch.</span></h2>
+          <p class="t-lead">Your commissioner sends the league code. Add your name and a PIN of 4 to 8 digits. No email: the same three sign you back in on any device.</p>
+          <div class="panel" role="img" aria-label="A commissioner's setup list: name the league, share the code, everyone joins, run the live snake draft, lock episode 1">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:340px;--ax:32px;--ay:40px;--ay-sm:24px">
+              <div class="ui ui-panel ui-checks" data-ui="checklist" aria-hidden="true">
+                <div class="ui-checks__head">
+                  <div class="ui-title">Start a league</div>
+                  <span class="ui-spacer"></span>
+                  <div class="ui-meta" data-checks-count>2 of 5</div>
+                </div>
+                <div class="ui-checks__bar"><i data-checks-bar style="--k:0.4"></i></div>
+                <ul class="ui-checks__list">
+                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Name your league</span></li>
+                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Share the league code</span></li>
+                  <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Everyone joins with a PIN</span></li>
+                  <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Run the live snake draft</span></li>
+                  <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Lock episode 1</span></li>
+                </ul>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="span-6 start-7 join__panel">
+          <div class="tabs" role="tablist" aria-label="Join or start a league">
+            <button class="tab" type="button" role="tab" id="tab-join" aria-selected="true" aria-controls="panel-join">Use a league code</button>
+            <button class="tab" type="button" role="tab" id="tab-start" aria-selected="false" aria-controls="panel-start" tabindex="-1">Start a new league</button>
+          </div>
+          <div role="tabpanel" id="panel-join" aria-labelledby="tab-join">
+            <form class="form" id="join-form" method="post" data-snuffed="join" novalidate>
+              <div class="field"><label for="j-code">League code</label>
+                <input id="j-code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required aria-describedby="j-code-err">
+                <p class="field__error" id="j-code-err" hidden>Write the league code your commissioner sent.</p></div>
+              <div class="field"><label for="j-name">Your name</label>
+                <input id="j-name" name="name" type="text" autocomplete="nickname" maxlength="24" required aria-describedby="j-name-err">
+                <p class="field__error" id="j-name-err" hidden>Write the name your league knows you by.</p></div>
+              <div class="field field--full"><label for="j-pin">PIN, 4 to 8 digits</label>
+                <input id="j-pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4,8}" maxlength="8" required aria-describedby="j-pin-err">
+                <p class="field__error" id="j-pin-err" hidden>Write a PIN of 4 to 8 digits.</p></div>
+              <div class="btn-row"><button class="btn btn--primary" type="submit">Join a league</button></div>
+              <p class="form__status" role="status" data-form-status></p>
+            </form>
+          </div>
+          <div role="tabpanel" id="panel-start" aria-labelledby="tab-start" hidden>
+            <form class="form" id="start-form" method="post" data-snuffed="start" novalidate>
+              <div class="field"><label for="s-league">League name</label>
+                <input id="s-league" name="league" type="text" autocomplete="off" maxlength="40" required aria-describedby="s-league-err">
+                <p class="field__error" id="s-league-err" hidden>Write a name for your league.</p></div>
+              <div class="field"><label for="s-name">Your name</label>
+                <input id="s-name" name="name" type="text" autocomplete="nickname" maxlength="24" required aria-describedby="s-name-err">
+                <p class="field__error" id="s-name-err" hidden>Write the name your league will see.</p></div>
+              <div class="field"><label for="s-pin">PIN, 4 to 8 digits</label>
+                <input id="s-pin" name="pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4,8}" maxlength="8" required aria-describedby="s-pin-err">
+                <p class="field__error" id="s-pin-err" hidden>Write a PIN of 4 to 8 digits.</p></div>
+              <div class="field"><label for="s-season">Season</label>
+                <select id="s-season" name="season" autocomplete="off" aria-describedby="s-season-err">
+                  <option value="s51" selected>Survivor 51 replay</option>
+                  <option value="custom">My own cast</option>
+                </select>
+                <p class="field__error" id="s-season-err" hidden>Choose a season.</p></div>
+              <div class="field field--full" id="s-cast-field" hidden><label for="s-cast">Cast, one a line: Name, Tribe</label>
+                <textarea id="s-cast" name="cast" rows="4" autocomplete="off" spellcheck="false" aria-describedby="s-cast-err"></textarea>
+                <p class="field__error" id="s-cast-err" hidden>Write at least 4 castaways, one a line, as Name, Tribe.</p></div>
+              <div class="btn-row"><button class="btn btn--primary" type="submit">Start a league</button></div>
+              <p class="form__status" role="status" data-form-status></p>
+            </form>
+          </div>
+        </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h"><span class="flame-text">Fire</span> represents your life in this game.</h2><p class="scribble">Go get it.</p></div>
+        <a class="btn btn--primary" href="#join" data-league-link>Join a league<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word flame-text" aria-hidden="true">Snuffed</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <p class="footer__lede">Fantasy Survivor for friends and family.</p>
+        </div>
+        <div class="span-2 footer__col"><h3>Week</h3><ul><li><a href="#week">Lineups and votes</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Items</h3><ul><li><a href="#items">Idols and extra votes</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Points</h3><ul><li><a href="#points">Scoring</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Commissioners</h3><ul><li><a href="#join" data-mode="start">Start a league</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Snuffed. A fan-made game, not affiliated with CBS or Survivor.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script src="landing.js" defer></script>
+</body>
+</html>

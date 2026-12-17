@@ -1,0 +1,175 @@
+/* Snuffed landing page: the Survivor layer over the kit. Piedra headlines, marker notes, fire, parchment.
+   Loaded after the kit's stylesheets and the :root tokens. Every animation here stops under prefers-reduced-motion. */
+
+/* ---------------------------------------------------------------- type */
+h1, h2, .close__word, .nav__logo, .footer__lede {
+  font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: .01em;
+}
+h1, h2 { line-height: .95; }
+h2 { font-size: clamp(32px, 4.4vw, 64px); max-width: none; }
+h2 .muted { display: block; color: var(--p-muted); }
+.nav__logo { letter-spacing: .05em; font-size: 24px; }
+.nav__logo .flame { height: 26px; width: 20px; margin-top: -4px; }
+.footer__lede { font-size: 24px; letter-spacing: .03em; }
+/* card and step titles: the same face, small */
+.card > h3, #week .mo-pc__step h3 {
+  font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: .03em;
+  font-size: 26px; line-height: 1.05;
+}
+.btn { text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.pill { text-transform: uppercase; letter-spacing: .06em; font-size: 13px; }
+
+.flame-text {
+  background: var(--flame); -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
+/* a note in marker: a sticker, a scribble beside a heading */
+.scribble { font: 400 22px/1.2 var(--font-hand); color: var(--p-accent); transform: rotate(-2deg); transform-origin: left center; letter-spacing: .01em; }
+.ground-inverse .scribble { color: var(--tribe-red); }
+/* on parchment the flame starts at ember, so its top edge holds against the paper */
+.ground-inverse .flame-text { background-image: linear-gradient(180deg, #ff7a2f 4%, #d6311f 58%, #8e1d12 98%); }
+
+/* ---------------------------------------------------------------- the flame (nav mark, torch) */
+.flame { overflow: visible; }
+.flame path { transform-box: fill-box; transform-origin: 50% 100%; }
+.flame__out { fill: var(--fire-3); animation: flick-a 1.7s ease-in-out infinite alternate; }
+.flame__mid { fill: var(--fire-2); animation: flick-b 1.1s ease-in-out infinite alternate; }
+.flame__in  { fill: var(--fire-1); animation: flick-c .8s ease-in-out infinite alternate; }
+@keyframes flick-a { 0% { transform: scale(1, 1) skewX(0deg); } 35% { transform: scale(.96, 1.06) skewX(-3deg); } 70% { transform: scale(1.04, .97) skewX(2deg); } 100% { transform: scale(.98, 1.08) skewX(4deg); } }
+@keyframes flick-b { 0% { transform: scale(1, 1) skewX(2deg); } 50% { transform: scale(.93, 1.1) skewX(-4deg); } 100% { transform: scale(1.05, .94) skewX(3deg); } }
+@keyframes flick-c { 0% { transform: scale(1, .92) skewX(-3deg); } 50% { transform: scale(.9, 1.14) skewX(4deg); } 100% { transform: scale(1.06, 1) skewX(-2deg); } }
+
+/* ---------------------------------------------------------------- hero */
+.hero--council { overflow: clip; }
+/* the ember glow rising behind the first screen */
+.hero--council::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(48% 62% at 78% 58%, rgba(255, 122, 47, .30), rgba(214, 49, 31, .12) 46%, transparent 72%),
+    radial-gradient(90% 46% at 50% 108%, rgba(214, 49, 31, .34), rgba(255, 122, 47, .08) 55%, transparent 78%);
+  animation: glow 3.4s ease-in-out infinite alternate;
+}
+@keyframes glow { from { opacity: .78; } to { opacity: 1; } }
+.hero--council h1 {
+  font-size: clamp(56px, min(10vw, 17.5svh), 150px); line-height: .92; letter-spacing: .01em; max-width: none;
+}
+.hero--council h1 > span { display: block; white-space: nowrap; }
+.hero--council .hero-copy > .pill { align-self: flex-start; width: fit-content; }
+.hero--council .hero__lead { max-width: 46ch; color: var(--p-ink); }
+.hero--council .hero__lead b { font-weight: 500; color: var(--p-accent); }
+
+/* the council: a torch, the votes landing, the count */
+.council { position: relative; min-height: 0; isolation: isolate; }
+.council__glow {
+  position: absolute; left: 26%; top: 20%; width: 72%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255, 209, 102, .42), rgba(255, 122, 47, .22) 42%, transparent 72%);
+  filter: blur(6px); animation: glow 1.3s ease-in-out infinite alternate; z-index: -1;
+}
+.torch { position: absolute; left: 6%; bottom: 0; height: 96%; width: auto; max-width: 42%; overflow: visible; }
+.torch__pole { fill: #4a2f1b; }
+.torch__wrap { fill: none; stroke: #2a1d12; stroke-width: 5; stroke-linecap: round; }
+.torch__bowl { fill: #2a1d12; }
+.torch__band { fill: var(--tribe-gold); }
+
+.council__sparks i {
+  position: absolute; left: 24%; top: 22%; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--fire-1); box-shadow: 0 0 8px 2px rgba(255, 122, 47, .7); opacity: 0;
+  animation: spark 3.2s linear infinite;
+}
+.council__sparks i:nth-child(2) { left: 30%; animation-duration: 4.1s; animation-delay: .7s; --dx: 46px; }
+.council__sparks i:nth-child(3) { left: 20%; animation-duration: 3.6s; animation-delay: 1.5s; --dx: -34px; width: 4px; height: 4px; }
+.council__sparks i:nth-child(4) { left: 27%; animation-duration: 4.8s; animation-delay: 2.2s; --dx: 70px; width: 3px; height: 3px; }
+.council__sparks i:nth-child(5) { left: 23%; animation-duration: 3.9s; animation-delay: 2.9s; --dx: -58px; }
+.council__sparks i:nth-child(6) { left: 33%; animation-duration: 5.2s; animation-delay: .3s; --dx: 24px; width: 3px; height: 3px; }
+@keyframes spark {
+  0% { opacity: 0; transform: translate(0, 0) scale(1); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx, 28px), -220px) scale(.4); }
+}
+
+.council__votes { position: absolute; right: 0; top: 7%; width: 60%; display: grid; gap: 0; perspective: 900px; }
+.slip {
+  --r: -3deg;
+  position: relative; display: grid; gap: 2px; padding: 16px 22px 18px;
+  background:
+    linear-gradient(105deg, rgba(255, 255, 255, .28), transparent 38%),
+    repeating-linear-gradient(0deg, rgba(42, 29, 18, .035) 0 2px, transparent 2px 7px),
+    var(--paper);
+  color: var(--paper-ink);
+  clip-path: polygon(0 4%, 3% 0, 22% 2%, 46% 0, 71% 3%, 97% 0, 100% 5%, 99% 52%, 100% 96%, 96% 100%, 70% 97%, 44% 100%, 20% 98%, 2% 100%, 0 95%, 1% 48%);
+  filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .55));
+  transform: rotate(var(--r)); transform-origin: 50% 50%;
+  animation: slip-land .7s cubic-bezier(.2, .9, .25, 1.15) both;
+}
+.slip + .slip { margin-top: -10px; }
+.slip--1 { --r: -4deg; animation-delay: .5s; }
+.slip--2 { --r: 3deg; margin-left: 12%; margin-right: -4%; animation-delay: 1.15s; }
+.slip--3 { --r: -1.5deg; margin-right: 8%; animation-delay: 1.8s; }
+.slip__n { font: 500 13px/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+.slip__name { font: 400 clamp(34px, 3.6vw, 52px)/1 var(--font-hand); letter-spacing: .01em; }
+.slip--out .slip__name { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--fire-3); }
+@keyframes slip-land {
+  0% { opacity: 0; transform: translateY(-70px) rotateX(75deg) rotate(calc(var(--r) * 3)); }
+  100% { opacity: 1; transform: rotate(var(--r)); }
+}
+
+.council__tally {
+  position: absolute; right: 0; bottom: 5%; display: grid; grid-template-columns: auto auto; align-items: end; column-gap: 12px;
+  text-align: right;
+}
+@property --votes { syntax: "<integer>"; initial-value: 0; inherits: false; }
+.tally__count {
+  --votes: 10; counter-reset: votes var(--votes);
+  font: 400 clamp(64px, 7vw, 104px)/.85 var(--font-display); letter-spacing: .01em;
+  animation: tick 2.4s steps(10, end) .5s both;
+}
+.tally__count::after { content: counter(votes); }
+@keyframes tick { from { --votes: 0; } to { --votes: 10; } }
+.tally__label { font: 400 20px/1.1 var(--font-hand); color: var(--p-ink); text-align: left; padding-bottom: 6px; max-width: 9ch; }
+
+.sticker {
+  position: absolute; right: 3%; top: 60%; z-index: 2; margin: 0; padding: 8px 14px 9px;
+  font: 400 20px/1 var(--font-hand); color: #100d0a; background: var(--fire-2);
+  transform: rotate(-5deg); box-shadow: 0 8px 18px rgba(0, 0, 0, .5);
+  animation: stamp .45s cubic-bezier(.2, .9, .3, 1.4) 2.7s both;
+}
+@keyframes stamp { from { opacity: 0; transform: rotate(-5deg) scale(1.7); } to { opacity: 1; transform: rotate(-5deg) scale(1); } }
+
+@media (max-width: 1023px) {
+  .council { min-height: 300px; }
+  .torch { left: 4%; max-width: 34%; }
+  .council__votes { width: 58%; top: 4%; }
+}
+@media (max-width: 639px) {
+  .hero--council h1 { font-size: clamp(52px, 15.4vw, 68px); }
+  .council { min-height: 200px; }
+  .slip { padding: 10px 16px 12px; }
+  .slip__name { font-size: 30px; }
+  .slip--3 { display: none; }
+  .tally__count { font-size: 56px; }
+  .tally__label { font-size: 17px; }
+  .sticker { font-size: 16px; right: auto; left: 0; top: auto; bottom: 3%; padding: 6px 10px 7px; }
+  .council__tally { bottom: 0; }
+  .tally__label { display: none; }
+  .hero--council .pill .muted { display: none; }
+}
+
+/* ---------------------------------------------------------------- sections */
+/* the points: one parchment, with the tribes' buffs across its top and marker numbers */
+#points::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 10px; z-index: 2;
+  background: linear-gradient(90deg, var(--tribe-gold) 0 25%, var(--tribe-purple) 0 50%, var(--tribe-red) 0 75%, var(--tribe-blue) 0);
+}
+#points .rows__value { font: 400 21px/1 var(--font-hand); color: var(--paper-ink); }
+#points .rows--spec .rows__name { color: var(--paper-ink); }
+#points .rows > li { border-bottom-color: rgba(42, 29, 18, .22); }
+
+/* the close: the name in fire */
+.close__word { font-size: clamp(72px, 19vw, 270px); line-height: .95; letter-spacing: .01em; }
+@media (max-width: 639px) { .close__word { font-size: 22vw; } }
+.closing .scribble { font-size: 28px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flame path, .hero--council::before, .council__glow, .council__sparks i, .slip, .tally__count, .sticker { animation: none; }
+  .council__sparks { display: none; }
+}

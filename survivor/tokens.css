@@ -1,0 +1,23 @@
+/* Snuffed: the tokens shared by the landing page and the app (tasteskill start.mjs brand, type geist, radius soft,
+   then the Survivor layer: Piedra headlines, Permanent Marker notes, fire, parchment, tribe colours).
+   Fonts (put these in <head> before this file):
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+   <link href="https://fonts.googleapis.com/css2?family=Piedra&family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&family=Permanent+Marker&display=swap" rel="stylesheet"> */
+:root {
+  --p-bg: #100d0a; --p-surface: #1c1712; --p-ink: #f3ecdf; --p-muted: #a89e8e;
+  --p-accent: #ff7a2f; --p-accent-ink: #100d0a; --p-action: #ff7a2f; --p-action-ink: #100d0a;
+  --p-inv-bg: #ecdcb8; --p-inv-surface: #dccaa2; --p-inv-ink: #2a1d12; --p-inv-muted: #6b5a45;
+  --p-inv-accent: #2a1d12; --p-inv-accent-ink: #ecdcb8; --p-inv-action: #2a1d12; --p-inv-action-ink: #ecdcb8;
+  --font-display: "Piedra", "Impact", "Geist", system-ui, sans-serif;
+  --font-text: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-hand: "Permanent Marker", "Geist", system-ui, sans-serif;
+  --display-weight: 400;
+  --display-tracking: .01em;
+  --display-tracking-xl: .01em;
+  --fire-1: #ffd166; --fire-2: #ff7a2f; --fire-3: #d6311f;
+  --flame: linear-gradient(180deg, #ffd166 8%, #ff7a2f 52%, #d6311f 96%);
+  --paper: #ecdcb8; --paper-ink: #2a1d12;
+  --tribe-gold: #e0b12a; --tribe-purple: #9a5bd0; --tribe-red: #d6452f; --tribe-blue: #2f6fe0;
+}
