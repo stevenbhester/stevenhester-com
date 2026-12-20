@@ -432,3 +432,20 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bord
 .levelup.s5 .lu-btns { animation: rise .4s .15s both; }
 .levelup.quick *, .levelup.quick { animation-delay: 0s !important; }
 @media (prefers-reduced-motion: reduce) { .levelup .lu-medals *, .levelup .rays { animation: none !important; } .levelup.s2 .lu-old { opacity: 0; } }
+
+/* Window sizes. The number on a cracked window is its grid size, in a colour by how long it takes:
+   green small (up to 8), blue medium (9-10), orange large (12), purple huge (15). Huge ones stand a little proud. */
+.w3.broken b { font-size: 12px; }
+.w3.broken.t1 { --tier: #35c27a; } .w3.broken.t2 { --tier: #4d8dff; } .w3.broken.t3 { --tier: #ff8a3d; } .w3.broken.t4 { --tier: #a26bf5; } .w3.broken.tm { --tier: #ffc53d; }
+.w3.broken:not(.big) b { inset: auto 50% 2px auto; transform: translateX(50%); min-width: 18px; padding: 2px 3px; border-radius: 7px; background: var(--tier); text-shadow: 0 1px 1px rgba(0, 0, 0, .45); box-shadow: 0 0 0 1.5px #fff; }
+.w3.broken.t3 { box-shadow: 0 0 0 3px #3b3346, 0 0 0 5px #ff8a3d; }
+.w3.broken.t4 { box-shadow: 0 0 0 3px #3b3346, 0 0 0 6px #a26bf5, 0 0 14px 4px rgba(162, 107, 245, .7); transform: scale(1.12); }
+.w3.broken.t4 b { font-size: 13px; }
+.winchips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px 10px; padding: 2px 14px 4px; }
+.winchips::-webkit-scrollbar { display: none; }
+.wchip { flex: none; padding: 7px 11px 8px; border-radius: 12px; font: 700 13px/1 var(--f-display); color: #fff; background: var(--tier); box-shadow: 0 3px 0 rgba(0, 0, 0, .22); }
+.wchip.t1 { --tier: #35c27a; } .wchip.t2 { --tier: #4d8dff; } .wchip.t3 { --tier: #ff8a3d; } .wchip.t4 { --tier: #a26bf5; } .wchip.tm { --tier: #e0a400; }
+.wchip.next { outline: 3px solid #3b3346; outline-offset: 1px; }
+.wchip:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .22); }
+/* Writing on a dark sky. */
+body.in-town.night .townhint, body.playing.night .msg, body.playing.night .hud { color: #fff6e6; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }

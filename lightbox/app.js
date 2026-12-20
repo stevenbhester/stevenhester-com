@@ -13,7 +13,7 @@ import { RANKS, rankAt, HONOURS, honour, drawCard, duo } from './titles.js';
 import { seeded, hash, finger } from './util.js';
 
 const MODES = { glass, overlap };
-const BUILD = 16;
+const BUILD = 17;
 const AHEAD = 2;   // how many levels past the first unsolved one are open
 const root = document.getElementById('root'), modal = document.getElementById('modal');
 
@@ -204,6 +204,12 @@ const districtDone = d => map.DISTRICTS[d].b.every(k => glass.chapters[k] && bld
 const bldOpen = k => !!glass.chapters[k] && districtOpen(Math.max(0, map.districtOf(k)));
 // The job to show by default: the first open building with windows still to fix.
 const bldNow = () => { const n = glass.chapters.length; let last = 0; for (let k = 0; k < n; k++) { if (!bldOpen(k)) continue; last = k; if (!bldDone(k)) return k; } return last; };
+// How big a window's puzzle is, for picking an easy one or a long one: the grid size, and a tier for its colour.
+const sizeOf = i => { const l = L_(i); return l.mosaic ? `${l.mosaic * l.mosaic} × ${l.n}²` : `${l.n}×${l.n}`; };
+const tierOf = i => { const n = L_(i).n; return L_(i).mosaic ? 'tm' : n >= 15 ? 't4' : n >= 12 ? 't3' : n >= 9 ? 't2' : 't1'; };
+const L_ = i => glass.levels[i];
+// A sky dark enough to need light writing on it.
+const darkSky = sky => { const h = parseInt(sky[0].slice(1), 16), lum = (0.299 * (h >> 16) + 0.587 * ((h >> 8) & 255) + 0.114 * (h & 255)) / 255; return lum < 0.45; };
 const bldFront = k => { const c = glass.chapters[k]; for (let i = c.from; i < c.to; i++) if (!isSolved('glass', i)) return i; return -1; };
 function townScreen() {
   cancelAnimationFrame(town3d && town3d.raf);
@@ -221,12 +227,15 @@ function townScreen() {
     if (isOpen('glass', i)) {
       const ms = l.mosaic && S.mosaics[l.id], part = ms ? `<canvas data-mode="glass" data-i="${i}" ${tiles} data-done="${Array.from({ length: l.mosaic ** 2 }, (_, j) => (ms.done[j] ? 1 : 0)).join(',')}"></canvas>` : '';
       const hard = l.tag === 'peak' || l.tag === 'curveball';
-      return `<button class="w3 broken ${shape}${i === front ? ' next' : ''}${hard ? ' hard' : ''}${l.mosaic ? ' big' : ''}" data-go="#/glass/level/${i}" data-i="${i}" style="${slot.style};--gi:${i % 7}">${part}<b>${l.mosaic ? '★' : i + 1}</b></button>`;
+      return `<button class="w3 broken ${shape} ${tierOf(i)}${i === front ? ' next' : ''}${hard ? ' hard' : ''}${l.mosaic ? ' big' : ''}" data-go="#/glass/level/${i}" data-i="${i}" aria-label="Window ${i + 1}, ${sizeOf(i)}" style="${slot.style};--gi:${i % 7}">${part}<b>${l.mosaic ? '★' : l.n}</b></button>`;
     }
     return `<i class="w3 boarded ${shape}" data-act="boarded" ${st}></i>`;
   };
   const B = town.building(k, levels, fill);
-  document.body.className = 'in-town' + (B.night ? ' night' : '');
+  document.body.className = 'in-town' + (B.night || darkSky(ch.sky) ? ' night' : '');
+  // Every window still to fix, as a row of chips: none can hide behind a tower this way, and each says how big it is.
+  const todoList = levels.filter(l => isOpen('glass', l.i) && !isSolved('glass', l.i));
+  const chips = todoList.length ? `<div class="winchips" aria-label="Windows to fix">${todoList.map(l => `<button class="wchip ${tierOf(l.i)}${l.i === front ? ' next' : ''}" data-go="#/glass/level/${l.i}">${l.mosaic ? '★ ' : ''}${sizeOf(l.i)}</button>`).join('')}</div>` : '';
   root.innerHTML = `<main class="town" style="--s1:${ch.sky[0]};--s2:${ch.sky[1]};--deco:${B.deco};--ring:${B.ring}">
     <header class="hudbar">
       <button class="round" data-go="#/" aria-label="Back to the town">‹</button>
@@ -241,6 +250,7 @@ function townScreen() {
     <p class="townhint" id="townhint">&nbsp;</p>
     <footer class="dock">
       <div class="tally"><b>${solvedCount('glass')}</b> / ${L.length} windows <span class="gold">★ ${stars('glass')}</span></div>
+      ${chips}
       <div class="dock-row one"><button class="btn" data-go="#/">‹ Back to the town</button></div>
     </footer>
   </main>`;
@@ -341,7 +351,7 @@ function playScreen(r) {
   const sub = mosaic ? `Piece ${r.part + 1} of ${L.mosaic ** 2}` : ch ? ch.name : job ? `${job.who}, ${job.address}` : 'Side game';
   const back = r.mode === 'overlap' ? '#/overlap' : ch ? `#/b/${chapterIndex(r.i)}` : '#/';
   const sw = isGlass && hearts();
-  document.body.className = 'playing' + (sw ? ' sw' : '') + (ch && ch === glass.chapters[glass.chapters.length - 1] ? ' night' : '');
+  document.body.className = 'playing' + (sw ? ' sw' : '') + (ch && darkSky(ch.sky) ? ' night' : '');
   if (ch) { document.body.style.setProperty('--s1', ch.sky[0]); document.body.style.setProperty('--s2', ch.sky[1]); } else { document.body.style.removeProperty('--s1'); document.body.style.removeProperty('--s2'); }
   root.innerHTML = `<main class="screen play">
     <header class="bar"><button class="round" data-go="${back}" aria-label="Back">${ICON.map}</button><div class="title"><h2>${esc(title)}</h2><small>${esc(sub)}</small></div><button class="round" data-act="help" data-mode="${r.mode}" aria-label="How to play">?</button><button class="round" data-act="settings" aria-label="Settings">${ICON.gear}</button></header>
@@ -840,6 +850,7 @@ function mapScreen() {
   townMap = map.create(document.getElementById('mapstage'), {
     levels: k => { const c = glass.chapters[k]; if (!c) return []; const out = []; for (let i = c.from; i < c.to; i++) out.push({ i, mosaic: L[i].mosaic }); return out; },
     solved: i => isSolved('glass', i), glass: k => glass.chapters[k].glass, jobs: board, served: S.served, focus: S.bld, arrive: lastWas === 'inside',
+    seen: S.seenOpen, onReveal(n) { S.seenOpen[n] = true; persist(); sfx.shatter(); setTimeout(sfx.fanfare, 300); hint(`${map.DISTRICTS[n].name} is open! New buildings to fix.`); },
     onPick(w) {
       audio(); startMusic();
       if (w.type === 'building') { sfx.tick(); go(`#/b/${w.k}`); }
@@ -971,8 +982,9 @@ document.addEventListener('change', e => { const k = e.target.dataset && e.targe
 // The map sets its own scroll; the browser's memory of it would fight that.
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.addEventListener('hashchange', route);
+if (!Array.isArray(S.seenOpen)) S.seenOpen = map.DISTRICTS.map((d, n) => districtOpen(n));
 backfill(); if (S.badgesSeen == null) S.badgesSeen = badgeCount(); jobBoard(); persist();
 route();
 
 // Handy when testing from the browser console.
-window.lightbox = { get state() { return S; }, get play() { return play; }, get town() { return town3d; }, get map() { return townMap; }, grant, share, jobSpec, reset() { S = fresh(); persist(); go('#/'); } };
+window.lightbox = { get state() { return S; }, get play() { return play; }, get town() { return town3d; }, get map() { return townMap; }, grant, share, jobSpec, reset() { S = fresh(); S.seenOpen = map.DISTRICTS.map((d, n) => n === 0); persist(); go('#/'); } };

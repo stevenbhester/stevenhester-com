@@ -126,3 +126,9 @@ Open from the gear on home, on a level list, or mid-puzzle.
 - Progress is saved on the device only.
 - On the website the app needs a connection to load. The iPhone app does not.
 - Bump `BUILD` in `app.js`, `version.json` and the `?v=` numbers in `index.html` on each release, so phones pick up the new files.
+
+**Town map notes.** A locked district's cloud is never drawn over a building or home in a district that is already
+open, and taps on open buildings always win over the cloud. The first time the map shows a newly opened district
+(`seenOpen` in the save), its cloud rolls away under a banner. In a building, the number on each cracked window is its
+grid size, coloured by tier (green to 8, blue 9-10, orange 12, purple 15), and the dock lists every window still to fix
+as chips. Light or dark writing on a puzzle or building follows how dark that chapter's sky is.

@@ -160,7 +160,15 @@ export function create(stage, model) {
       if (ROAD.some(([a, b]) => segDist(x, y, NODE[a], NODE[b]) < 20) || RAIL.some((p, i) => i && segDist(x, y, RAIL[i - 1], p) < 18)) continue;
       trees.push({ x, y, s: 0.7 + Rt() * 0.6, kind: Rt() < 0.3 ? 1 : 0, hue: Rt() });
     } }
-  const puffs = DISTRICTS.map((d, n) => { const Rp = seeded(hash('fog' + n)); return Array.from({ length: 46 }, () => { const a = Rp() * TAU, m = Math.sqrt(Rp()); return { x: d.at[0] + Math.cos(a) * d.r[0] * m, y: d.at[1] + Math.sin(a) * d.r[1] * m, r: 46 + Rp() * 50, ph: Rp() * TAU }; }); });
+  // Cloud over each locked district. It never covers a building or home in a district that is already open: a cloud
+  // reaching over the boundary once hid Skyharbour under the Market Quarter, and the Shore could not be finished.
+  const fresh = DISTRICTS.map((d, n) => n > 0 && open[n] && model.seen && !model.seen[n]);
+  const clear = []; B.forEach(b => { if (b && b.open && !fresh[b.d]) clear.push({ x0: b.x - 100, x1: b.x + 100, y0: b.y - b.sp.ay - 16, y1: b.y + 84 }); });
+  HOMES.forEach(([x, y, d]) => { if (open[d] && !fresh[d]) clear.push({ x0: x - 30, x1: x + 30, y0: y - 60, y1: y + 18 }); });
+  const covers = p => clear.some(c => { const dx = Math.max(c.x0 - p.x, 0, p.x - c.x1), dy = Math.max(c.y0 - p.y, 0, p.y - c.y1) / 0.62; return Math.hypot(dx, dy) < p.r * 0.92; });
+  const puffs = DISTRICTS.map((d, n) => { const Rp = seeded(hash('fog' + n)); return Array.from({ length: 46 }, () => { const a = Rp() * TAU, m = Math.sqrt(Rp()); return { x: d.at[0] + Math.cos(a) * d.r[0] * m, y: d.at[1] + Math.sin(a) * d.r[1] * m, r: 46 + Rp() * 50, ph: Rp() * TAU, a }; }).filter(p => !covers(p)); });
+  // A district open now that the player has not yet seen open (`fresh`): its cloud rolls away the first time the map shows it.
+  const revealQ = fresh.map((f, n) => (f ? n : -1)).filter(n => n >= 0);
 
   function size() {
     const r = stage.getBoundingClientRect(); T.vw = r.width; T.vh = r.height;
@@ -176,6 +184,8 @@ export function create(stage, model) {
   const centreOn = (x, y) => ({ x: x - T.vw / T.zoom / 2, y: y - T.vh / T.zoom / 2 });
   size();
   { const cur = B[model.focus], f = (cur && !cur.done ? cur : null) || B.find(b => b && b.open && !b.done) || cur || B[0]; const to = centreOn(f.x, f.y - 30); T.cam = { x: to.x, y: to.y + (model.arrive ? 140 : 0) }; clamp(); if (model.arrive) T.glide = { from: { ...T.cam }, to, u: 0 }; }
+  // The reveal: [district, time since it began]. The camera goes to the district, the cloud parts, a banner pops.
+  if (revealQ.length) { const d = DISTRICTS[revealQ[0]]; T.reveal = { n: revealQ[0], t: -0.35 }; const to = centreOn(d.at[0], d.at[1]); T.glide = { from: { ...T.cam }, to, u: 0 }; }
 
   /* ── drawing ── */
   const ground = document.createElement('canvas'); ground.width = MAP.w * 1.5; ground.height = MAP.h * 1.5;
@@ -261,8 +271,8 @@ export function create(stage, model) {
     // Worn and grey until work begins; it brightens as windows go in.
     if (!b.done && b.open) { /* drawn bright: the dark windows say enough */ }
     extras(b);
-    T.hits.push({ x: x - Math.max(sp.ax, 60), y: y - sp.ay, w: Math.max(sp.w, 120), h: sp.ay + 76, what: { type: 'building', k } });
   }
+  const hitBuilding = b => { const { sp, x, y, k } = b; T.hits.push({ x: x - Math.max(sp.ax, 60), y: y - sp.ay, w: Math.max(sp.w, 120), h: sp.ay + 76, what: { type: 'building', k } }); };
   // Its name and progress, drawn after everything else so no tree or roof hides it.
   function drawLabel(b) {
     const { x, y } = b;
@@ -365,10 +375,14 @@ export function create(stage, model) {
       ctx.strokeStyle = '#3b3346'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - 18 + bob); ctx.lineTo(x, y - 1 + bob); ctx.stroke();
     });
   }
-  function drawFog(n) {
-    const d = DISTRICTS[n], prevName = DISTRICTS[n - 1].name;
-    for (const p of puffs[n]) { const x = p.x + Math.sin(T.t * 0.25 + p.ph) * 9, y = p.y + Math.cos(T.t * 0.2 + p.ph) * 4; ctx.fillStyle = 'rgba(206,222,238,.5)'; ctx.beginPath(); ctx.ellipse(x + 5, y + 9, p.r, p.r * 0.62, 0, 0, TAU); ctx.fill(); }
-    for (const p of puffs[n]) { const x = p.x + Math.sin(T.t * 0.25 + p.ph) * 9, y = p.y + Math.cos(T.t * 0.2 + p.ph) * 4; ctx.fillStyle = 'rgba(255,255,255,.93)'; ctx.beginPath(); ctx.ellipse(x, y, p.r, p.r * 0.62, 0, 0, TAU); ctx.fill(); }
+  // `go`: how far the cloud has rolled away, 0 to 1. Each puff drifts out from the middle and thins.
+  function drawFog(n, go = 0) {
+    const d = DISTRICTS[n], prevName = DISTRICTS[n - 1].name, e = go * go, fade = 1 - Math.min(1, go * 1.15);
+    const at = p => [p.x + Math.sin(T.t * 0.25 + p.ph) * 9 + Math.cos(p.a) * e * 420, p.y + Math.cos(T.t * 0.2 + p.ph) * 4 + Math.sin(p.a) * e * 260, p.r * (1 + go * 0.5)];
+    if (fade <= 0) return;
+    for (const p of puffs[n]) { const [x, y, r] = at(p); ctx.fillStyle = `rgba(206,222,238,${0.5 * fade})`; ctx.beginPath(); ctx.ellipse(x + 5, y + 9, r, r * 0.62, 0, 0, TAU); ctx.fill(); }
+    for (const p of puffs[n]) { const [x, y, r] = at(p); ctx.fillStyle = `rgba(255,255,255,${0.93 * fade})`; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.62, 0, 0, TAU); ctx.fill(); }
+    if (go > 0) return;
     const [x, y] = d.at; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '700 17px Fredoka, ui-rounded, system-ui, sans-serif'; const line = open[n - 1] ? `Restore ${prevName} to open` : 'Further off still'; ctx.font = '600 11.5px Fredoka, ui-rounded, system-ui, sans-serif'; const w = Math.max(150, ctx.measureText(line).width + 34);
     ctx.fillStyle = 'rgba(43,37,53,.18)'; rr(x - w / 2, y - 24 + 4, w, 52, 16); ctx.fill();
@@ -376,6 +390,31 @@ export function create(stage, model) {
     ctx.fillStyle = '#fff'; ctx.font = '700 16px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.fillText(`🔒 ${d.name}`, x, y - 8);
     ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '600 11.5px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.fillText(line, x, y + 13);
     T.hits.push({ x: d.at[0] - d.r[0], y: d.at[1] - d.r[1], w: d.r[0] * 2, h: d.r[1] * 2, what: { type: 'locked', d: n } });
+  }
+  // The banner over a district that has just opened, with sparks of coloured glass flying out from it.
+  const SPARK = ['#ff5d5d', '#ffc53d', '#35c27a', '#4d8dff', '#a26bf5', '#ff8a3d'];
+  function drawReveal(R) {
+    const d = DISTRICTS[R.n], [x, y] = d.at, t = R.t;
+    if (t > 0.5 && t < 3.2) {
+      const u = (t - 0.5) / 2.7;
+      for (let q = 0; q < 40; q++) {
+        const a = q / 40 * TAU + q * 0.37, sp = 120 + (q * 53 % 90), dist = sp * Math.min(1, u * 1.6), fall = u * u * 90;
+        ctx.globalAlpha = Math.max(0, 1 - u); ctx.fillStyle = SPARK[q % SPARK.length];
+        ctx.save(); ctx.translate(x + Math.cos(a) * dist * 1.4, y + Math.sin(a) * dist * 0.8 + fall - 20); ctx.rotate(t * 5 + q); ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(4, 3); ctx.lineTo(-4, 3); ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (t < 0.7 || t > 4.4) return;
+    const pop = Math.min(1, (t - 0.7) / 0.35), sc = pop < 1 ? 0.4 + pop * 0.75 - Math.sin(pop * Math.PI) * -0.15 : 1 + Math.sin((t - 1.05) * 5) * 0.02, alpha = t > 3.9 ? (4.4 - t) / 0.5 : 1;
+    ctx.save(); ctx.globalAlpha = Math.max(0, alpha); ctx.translate(x, y - 10); ctx.scale(sc, sc);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '700 22px Fredoka, ui-rounded, system-ui, sans-serif'; const w = Math.max(220, ctx.measureText(d.name).width + 60);
+    ctx.fillStyle = 'rgba(43,37,53,.25)'; rr(-w / 2, -34 + 5, w, 68, 22); ctx.fill();
+    const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, '#ff8a3d'); g.addColorStop(0.5, '#ffc53d'); g.addColorStop(1, '#ff8a3d');
+    ctx.fillStyle = g; rr(-w / 2, -34, w, 68, 22); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#4a2c00'; ctx.font = '700 12px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.fillText('N E W   D I S T R I C T', 0, -14);
+    ctx.fillStyle = '#fff'; ctx.font = '700 24px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#7a3c00'; ctx.strokeText(d.name, 0, 10); ctx.fillText(d.name, 0, 10);
+    ctx.restore();
   }
 
   T.target = (() => { const f = B[model.focus]; if (f && f.open && !f.done) return f.k; const nx = B.find(b => b && b.open && !b.done); return nx ? nx.k : -1; })();
@@ -401,9 +440,19 @@ export function create(stage, model) {
     folk.forEach(p => { const A = NODE[p.a], Bn = NODE[p.b]; things.push([A[1] + (Bn[1] - A[1]) * p.u, () => drawPerson(p)]); });
     const tr = trainAt(); if (tr) things.push([along(RAIL, tr.u)[1] + 2, () => drawTrain(tr)]);
     things.sort((a, b) => a[0] - b[0]).forEach(t => t[1]());
-    B.forEach(b => { if (b) drawLabel(b); });
     drawSky();
+    // Cloud over locked districts, and over one that is opening now; then the labels and taps of open buildings on top.
     for (let n = 1; n < DISTRICTS.length; n++) if (!open[n]) drawFog(n);
+    const R = T.reveal;
+    if (R) {
+      if (!T.glide || T.glide.u > 0.6) R.t += dt;
+      if (R.t >= 0 && !R.told) { R.told = true; if (model.onReveal) model.onReveal(R.n); }
+      drawFog(R.n, Math.max(0, Math.min(1, (R.t - 0.2) / 2.4)));
+      drawReveal(R);
+      if (R.t > 4.5) { revealQ.shift(); if (revealQ.length) { const d = DISTRICTS[revealQ[0]]; T.reveal = { n: revealQ[0], t: -0.35 }; T.glide = { from: { ...T.cam }, to: centreOn(d.at[0], d.at[1]), u: 0 }; } else T.reveal = null; }
+    }
+    B.forEach(b => { if (b && b.open) drawLabel(b); });
+    B.forEach(b => { if (b && b.open) hitBuilding(b); });
     T.raf = requestAnimationFrame(frame);
   }
   T.raf = requestAnimationFrame(frame);
