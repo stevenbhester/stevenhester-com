@@ -8,7 +8,7 @@ settings:
     DEVELOPMENT_TEAM: 7FR35W6Q64
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "17"
     SWIFT_VERSION: "5.0"
 targets:
   Lightbox:
@@ -38,5 +38,8 @@ targets:
     info:
       path: Lightbox/Info.plist
       properties:
+        # Taken from the settings above, so raising CURRENT_PROJECT_VERSION gives TestFlight a new build number.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground

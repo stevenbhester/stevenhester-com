@@ -2,6 +2,7 @@
 # Builds Lightbox and installs it on an iPhone plugged in by cable, then launches it.
 #   lightbox-ios/install.sh            # the first connected iPhone
 #   lightbox-ios/install.sh <UDID>     # a particular device (xcrun devicectl list devices)
+#   NOLAUNCH=1 lightbox-ios/install.sh <UDID>   # install without opening it
 # Needs: Xcode signed in to team 7FR35W6Q64, XcodeGen (brew install xcodegen), and the phone in Developer Mode
 # and trusting this Mac. The game's files are taken from ../lightbox as they are right now.
 set -e
@@ -28,6 +29,7 @@ xcodebuild -project Lightbox.xcodeproj -scheme Lightbox -configuration Release \
 
 echo "==> Installing"
 xcrun devicectl device install app --device "$DEVICE" build/dd/Build/Products/Release-iphoneos/Lightbox.app
+[[ -n $NOLAUNCH ]] && { echo "Installed (not opened)."; exit 0; }
 echo "==> Launching"
 xcrun devicectl device process launch --device "$DEVICE" --terminate-existing $BUNDLE || \
 	echo "Installed. If it didn't open, the phone may be locked: open Lightbox from the home screen."
