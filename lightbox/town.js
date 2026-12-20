@@ -270,9 +270,9 @@ const BUILDINGS = [
   // The Crystal Conservatory: long glass wings, a tall glass transept with a dome, and the great rose over the door.
   () => {
     const b = new Build(), w = 340, d = 96, h = 84;
-    b.box({ w, d, h, bg: T.crystal, win: { f: row(6, 320, 0, 30, 54, 'arch', [2, 3]), b: row(6, 320, 0, 30, 54, 'arch'), r: row(1, 90, 0, 30, 54, 'arch'), l: row(1, 90, 0, 30, 54, 'arch') } });
+    b.box({ w, d, h, bg: T.crystal, win: { f: row(6, 320, 0, 30, 54, 'arch', [2, 3]), b: row(6, 320, 0, 30, 54, 'arch', [2, 3]), r: row(1, 90, 0, 30, 54, 'arch'), l: row(1, 90, 0, 30, 54, 'arch') } });
     b.gable({ y: h, w, d, rh: 40, along: 'x', bg: T.pane, end: T.crystal, over: 4 });
-    b.box({ w: 118, d: 156, h: 150, bg: T.crystal, win: { f: [{ u: 0, v: 22, w: 86, h: 86, shape: 'round', feature: true }], r: [{ u: 0, v: 34, w: 30, h: 52, shape: 'arch' }], l: [{ u: 0, v: 34, w: 30, h: 52, shape: 'arch' }], b: [{ u: 0, v: 20, w: 40, h: 80, shape: 'arch' }] },
+    b.box({ w: 118, d: 156, h: 150, bg: T.crystal, win: { f: [{ u: 0, v: 22, w: 86, h: 86, shape: 'round', feature: true }], r: [{ u: -62, v: 30, w: 24, h: 50, shape: 'arch' }, { u: 62, v: 30, w: 24, h: 50, shape: 'arch' }], l: [{ u: -62, v: 30, w: 24, h: 50, shape: 'arch' }, { u: 62, v: 30, w: 24, h: 50, shape: 'arch' }], b: [{ u: 0, v: 20, w: 40, h: 80, shape: 'arch' }] },
       inner: { f: door(34, 40, 150, '#2f7a5a') } });
     b.gable({ y: 150, w: 118, d: 156, rh: 44, bg: T.pane, end: T.crystal, over: 4 });
     b.prism({ y: 172, r: 34, n: 10, h: 22, bg: T.crystal });
@@ -283,18 +283,63 @@ const BUILDINGS = [
 ];
 export const count = BUILDINGS.length;
 
+/* ── which windows can be seen ── */
+// A window tucked inside another part of the building (under a roof, behind a tower, inside a wing) can't be seen or
+// tapped from any turn of the building. Each window's middle is tested against every other face, looking from the
+// angles the turning view allows (all the way round, from a little to quite far above). Space here has y downward,
+// as on the page; a face is placed as CSS places it: turn in its plane, tilt back, turn about the vertical, move.
+function faceFrame(f) {
+  const r = f.roll * D, p = f.pitch * D, yw = f.yaw * D, cr = Math.cos(r), sr = Math.sin(r), cp = Math.cos(p), sp = Math.sin(p), cy = Math.cos(yw), sy = Math.sin(yw);
+  const at = (lx, ly) => { const x0 = lx * cr - ly * sr, y0 = lx * sr + ly * cr, y1 = y0 * cp, z1 = y0 * sp; return [x0 * cy + z1 * sy + f.cx, y1 - f.cy, -x0 * sy + z1 * cy + f.cz]; };
+  const o = at(0, 0), ex = at(1, 0).map((v, k) => v - o[k]), ey = at(0, 1).map((v, k) => v - o[k]);
+  const n = [ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2], ex[0] * ey[1] - ex[1] * ey[0]];
+  let pts = [[-f.w / 2, -f.h / 2], [f.w / 2, -f.h / 2], [f.w / 2, f.h / 2], [-f.w / 2, f.h / 2]];
+  if (f.clip) { const m = [...f.clip.matchAll(/([\d.]+)%?\s+([\d.]+)%?/g)]; if (m.length >= 3) pts = m.map(q => [(+q[1] / 100 - 0.5) * f.w, (+q[2] / 100 - 0.5) * f.h]); }
+  return { at, o, ex, ey, n, pts };
+}
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function inPoly(x, y, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+const VIEWS = []; for (let a = 0; a < 360; a += 6) for (const p of [6, 16, 28]) VIEWS.push([Math.sin(a * D) * Math.cos(p * D), -Math.sin(p * D), Math.cos(a * D) * Math.cos(p * D)]);
+function hiddenSlots(data) {
+  const frames = data.map(f => (f.tag === 'sail' ? null : faceFrame(f))), out = new Set();
+  data.forEach((f, fi) => {
+    const F = frames[fi]; if (!F) return;
+    for (const w of f.wins) {
+      const P0 = F.at(w.u, -w.v), out1 = F.n.map((v, k) => P0[k] + v * 0.8);
+      // Seen if, from enough of the allowed angles, it faces the eye and nothing stands in front of it.
+      let seen = 0;
+      for (const d of VIEWS) {
+        const facing = dot(d, F.n); if (facing < 0.25) continue;
+        let blocked = false;
+        for (let gi = 0; gi < data.length && !blocked; gi++) {
+          const G = frames[gi]; if (!G || gi === fi) continue;
+          const den = dot(d, G.n); if (Math.abs(den) < 1e-6) continue;
+          const t = dot(G.o.map((v, k) => v - out1[k]), G.n) / den; if (t <= 0.5) continue;
+          const H = out1.map((v, k) => v + d[k] * t), rel = H.map((v, k) => v - G.o[k]);
+          if (inPoly(dot(rel, G.ex), dot(rel, G.ey), G.pts)) blocked = true;
+        }
+        if (!blocked && ++seen >= 3) break;
+      }
+      if (seen < 3) out.add(w.n);
+    }
+  });
+  return out;
+}
+
 // The building for chapter k, as HTML. `fill(slot, levelIndex|null)` writes each window's element; slot.style places it.
 // Ordinary windows take the chapter's levels in order, floor by floor and round the building, so each next window is a
 // turn away from the last. The feature window takes the chapter's mosaic. Windows left over are whole, plain glass.
 export function building(k, levels, fill) {
   const { b, ...info } = BUILDINGS[k]();
-  const order = b.slots.map((s, n) => ({ ...s, n })).filter(s => !s.feature)
+  const hidden = hiddenSlots(b.data);
+  const order = b.slots.map((s, n) => ({ ...s, n })).filter(s => !s.feature && !hidden.has(s.n))
     .sort((p, q) => Math.round(p.y / 50) - Math.round(q.y / 50) || ((p.yaw % 360) + 360) % 360 - ((q.yaw % 360) + 360) % 360);
   const plain = levels.filter(i => !i.mosaic), mosaic = levels.find(i => i.mosaic);
   const put = new Map();
   order.forEach((s, j) => put.set(s.n, plain[j] != null ? plain[j].i : null));
-  b.slots.forEach((s, n) => { if (s.feature) put.set(n, mosaic ? mosaic.i : null); });
+  b.slots.forEach((s, n) => { if (s.feature) put.set(n, mosaic ? mosaic.i : null); else if (hidden.has(n)) put.set(n, null); });
+  if ([...hidden].some(n => b.slots[n].feature)) console.warn(`building ${k}: its feature window is hidden`);
   if (plain.length > order.length) console.warn(`building ${k}: ${plain.length} levels, ${order.length} windows`);
   const html = b.faces.join('').replace(/@@(\d+)@@/g, (_, n) => fill(b.slots[+n], put.get(+n)));
-  return { html, slots: b.slots.map((s, n) => ({ ...s, i: put.get(n) })), faces: b.data, ...info };
+  return { html, slots: b.slots.map((s, n) => ({ ...s, i: put.get(n), hidden: hidden.has(n) })), faces: b.data, ...info };
 }
