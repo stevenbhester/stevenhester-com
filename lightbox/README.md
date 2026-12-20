@@ -129,6 +129,6 @@ Open from the gear on home, on a level list, or mid-puzzle.
 
 **Town map notes.** A locked district's cloud is never drawn over a building or home in a district that is already
 open, and taps on open buildings always win over the cloud. The first time the map shows a newly opened district
-(`seenOpen` in the save), its cloud rolls away under a banner. In a building, the number on each cracked window is its
-grid size, coloured by tier (green to 8, blue 9-10, orange 12, purple 15), and the dock lists every window still to fix
-as chips. Light or dark writing on a puzzle or building follows how dark that chapter's sky is.
+(`seenOpen` in the save), its cloud rolls away under a banner. In a building, each cracked window is leaded into panes by
+the size of its puzzle (2 across up to 8 x 8, 3 for 9-10, 4 for 12, 6 for 15), and the dock lists every window still
+to fix as chips with the exact size. Light or dark writing on a puzzle or building follows how dark that chapter's sky is.

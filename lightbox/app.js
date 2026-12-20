@@ -13,7 +13,7 @@ import { RANKS, rankAt, HONOURS, honour, drawCard, duo } from './titles.js';
 import { seeded, hash, finger } from './util.js';
 
 const MODES = { glass, overlap };
-const BUILD = 18;
+const BUILD = 19;
 const AHEAD = 2;   // how many levels past the first unsolved one are open
 const root = document.getElementById('root'), modal = document.getElementById('modal');
 
@@ -208,6 +208,9 @@ const bldNow = () => { const n = glass.chapters.length; let last = 0; for (let k
 const sizeOf = i => { const l = L_(i); return l.mosaic ? `${l.mosaic * l.mosaic} × ${l.n}²` : `${l.n}×${l.n}`; };
 const tierOf = i => { const n = L_(i).n; return L_(i).mosaic ? 'tm' : n >= 15 ? 't4' : n >= 12 ? 't3' : n >= 9 ? 't2' : 't1'; };
 const L_ = i => glass.levels[i];
+// The panes a cracked window is leaded into: more panes, a bigger puzzle. Across: 2 small, 3 medium, 4 large, 6 huge.
+const panesOf = i => ({ t1: 2, t2: 3, t3: 4, t4: 6 })[tierOf(i)] || 3;
+const lattice = (i, w, h) => { const c = panesOf(i), r = Math.max(1, Math.min(14, Math.round(c * h / w))); return `<i class="lat" style="--c:${c};--r:${r}"></i>`; };
 // A sky dark enough to need light writing on it.
 const darkSky = sky => { const h = parseInt(sky[0].slice(1), 16), lum = (0.299 * (h >> 16) + 0.587 * ((h >> 8) & 255) + 0.114 * (h & 255)) / 255; return lum < 0.45; };
 const bldFront = k => { const c = glass.chapters[k]; for (let i = c.from; i < c.to; i++) if (!isSolved('glass', i)) return i; return -1; };
@@ -227,7 +230,7 @@ function townScreen() {
     if (isOpen('glass', i)) {
       const ms = l.mosaic && S.mosaics[l.id], part = ms ? `<canvas data-mode="glass" data-i="${i}" ${tiles} data-done="${Array.from({ length: l.mosaic ** 2 }, (_, j) => (ms.done[j] ? 1 : 0)).join(',')}"></canvas>` : '';
       const hard = l.tag === 'peak' || l.tag === 'curveball';
-      return `<button class="w3 broken ${shape} ${tierOf(i)}${i === front ? ' next' : ''}${hard ? ' hard' : ''}${l.mosaic ? ' big' : ''}" data-go="#/glass/level/${i}" data-i="${i}" aria-label="Window ${i + 1}, ${sizeOf(i)}" style="${slot.style};--gi:${i % 7}">${part}<b>${l.mosaic ? '★' : l.n}</b></button>`;
+      return `<button class="w3 broken ${shape} ${tierOf(i)}${i === front ? ' next' : ''}${hard ? ' hard' : ''}${l.mosaic ? ' big' : ''}" data-go="#/glass/level/${i}" data-i="${i}" aria-label="Window ${i + 1}, ${sizeOf(i)}" style="${slot.style};--gi:${i % 7}">${part}${l.mosaic ? '<b>★</b>' : lattice(i, slot.w, slot.h)}</button>`;
     }
     return `<i class="w3 boarded ${shape}" data-act="boarded" ${st}></i>`;
   };
@@ -235,7 +238,7 @@ function townScreen() {
   document.body.className = 'in-town' + (B.night || darkSky(ch.sky) ? ' night' : '');
   // Every window still to fix, as a row of chips: none can hide behind a tower this way, and each says how big it is.
   const todoList = levels.filter(l => isOpen('glass', l.i) && !isSolved('glass', l.i));
-  const chips = todoList.length ? `<div class="winchips" aria-label="Windows to fix">${todoList.map(l => `<button class="wchip ${tierOf(l.i)}${l.i === front ? ' next' : ''}" data-go="#/glass/level/${l.i}">${l.mosaic ? '★ ' : ''}${sizeOf(l.i)}</button>`).join('')}</div>` : '';
+  const chips = todoList.length ? `<div class="winchips" aria-label="Windows to fix">${todoList.map(l => `<button class="wchip ${tierOf(l.i)}${l.i === front ? ' next' : ''}" data-go="#/glass/level/${l.i}">${l.mosaic ? '<b class="star">★</b>' : `<i class="lat" style="--c:${panesOf(l.i)};--r:${panesOf(l.i)}"></i>`}${sizeOf(l.i)}</button>`).join('')}</div>` : '';
   root.innerHTML = `<main class="town" style="--s1:${ch.sky[0]};--s2:${ch.sky[1]};--deco:${B.deco};--ring:${B.ring}">
     <header class="hudbar">
       <button class="round" data-go="#/" aria-label="Back to the town">‹</button>
