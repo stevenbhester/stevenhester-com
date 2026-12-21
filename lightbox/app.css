@@ -257,7 +257,9 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bord
 .ladder li.next .medal { filter: grayscale(1); }
 
 /* ── the win screen: rays, a ribbon, the cheer, the stats, the kiln ── */
-#modal.full { padding: 0; background: rgba(23, 18, 38, .97); place-items: stretch; animation: fade .35s ease-out; overflow-y: auto; }
+/* The win screen is a plain block, so a tall one makes the page longer and it scrolls. (As a grid row it was held to the
+   screen's height and the bottom, button and all, was cut off on short phones.) */
+#modal.full { display: block; padding: 0; background: rgba(23, 18, 38, .97); animation: fade .35s ease-out; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .win { position: relative; min-height: 100%; width: min(480px, 100%); margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); color: #fff; overflow: hidden; }
 .rays { position: fixed; left: 50%; top: 30%; width: 1400px; height: 1400px; margin: -700px 0 0 -700px; background: repeating-conic-gradient(rgba(255, 220, 150, .09) 0 8deg, transparent 8deg 20deg); animation: spinrays 40s linear infinite; pointer-events: none; }
 .ribbon { position: relative; width: 120%; background: linear-gradient(90deg, #4d8dff, #a26bf5); padding: 10px 0 12px; text-align: center; transform: skewY(-6deg); box-shadow: 0 6px 0 rgba(0, 0, 0, .25); animation: swoop .45s cubic-bezier(.2, .9, .3, 1) both; }

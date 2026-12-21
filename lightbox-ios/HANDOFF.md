@@ -1,5 +1,11 @@
 # Lightbox: handoff
 
+## Update, 21 December 2026 (build 20, on `main`)
+
+- **The win screen scrolls.** On a short phone, or with new badges under the rank bar, the page was cut off at the
+  screen's height and the button could not be reached. `#modal.full` is now a plain scrolling block, and the page
+  slides down to the button by itself (`winReveal` in `app.js`).
+
 ## Update, 6 December 2026 (build 14, on `main`)
 
 - The half-done glow behind line numbers is now a setting, **off by default** (it gave too much away). Settings,

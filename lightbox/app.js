@@ -13,7 +13,7 @@ import { RANKS, rankAt, HONOURS, honour, drawCard, duo } from './titles.js';
 import { seeded, hash, finger } from './util.js';
 
 const MODES = { glass, overlap };
-const BUILD = 19;
+const BUILD = 20;
 const AHEAD = 2;   // how many levels past the first unsolved one are open
 const root = document.getElementById('root'), modal = document.getElementById('modal');
 
@@ -546,10 +546,17 @@ function winScreen(xp, t, star, name) {
     <div class="badgerow" id="badgerow"></div>
     <div class="win-btns" id="winbtns"><button class="btn spin" data-act="spin">Spin the kiln</button></div>
   </div>`;
-  modal.hidden = false; modal.className = 'full';
+  modal.hidden = false; modal.className = 'full'; modal.scrollTop = 0;
   drawThumbs(modal);
   const ja = document.getElementById('jobart'); if (ja) { const px = Math.round(ja.clientWidth * Math.min(window.devicePixelRatio || 1, 3)) || 300; ja.width = ja.height = px; glass.thumb(ja.getContext('2d'), play.puzzle, px, true); }
   play.xp = xp; showRank(S.xp, S.xp);
+  setTimeout(winReveal, 1400);
+}
+// On a short phone the win screen's button can land below the screen's edge: the page scrolls, and this brings the
+// button into view (once the entrance has played, and again when the spin's result adds to the page).
+function winReveal() {
+  if (!play || modal.hidden || !document.getElementById('win') || modal.scrollHeight <= modal.clientHeight + 4) return;
+  modal.scrollTo({ top: modal.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 // The kiln: three reels of glass. Two the same doubles the experience, three triples it, three sunstones is five times.
 function spin() {
@@ -590,6 +597,7 @@ function spin() {
       : play.job ? `<button class="btn green" data-go="#/">Back to the town ›</button>${S.jobs.board.length ? '<button class="btn ghost" data-act="jobs">More house calls</button>' : ''}`
       : `${more ? `<button class="btn green" data-act="next">${k >= 0 ? 'Back to the building ›' : 'Next ›'}</button>` : ''}${k >= 0 ? '' : `<button class="btn ghost" data-act="tomap">All levels</button>`}`;
     // A promotion gets its card. Badges only show in the row under the rank bar.
+    requestAnimationFrame(winReveal);
     if (rankAt(S.xp) > rankAt(before)) play.news.unshift({ kind: 'rank', k: rankAt(S.xp), from: rankAt(before) });
     persist();
     if (play.news.length) setTimeout(showNews, 1500);
