@@ -90,7 +90,7 @@ let key = '', meId = null;
 let server = { v: -1, state: null };   // what the server last said
 let S = null;                          // that, plus my changes it has not confirmed yet
 const pending = [];
-const ui = { screen: 'gate', tab: 'door', day: null, sheet: null, gateMsg: '', who: { name: '', pick: false } };
+const ui = { screen: 'gate', tab: 'door', day: null, sheet: null, gateMsg: '', who: { name: '', pick: false }, paint: null };
 const wide = matchMedia('(min-width: 900px)');
 
 const person = id => S.people.find(p => p.id === id);
@@ -209,6 +209,7 @@ const APPLY = {
   },
   note: a => s => { s.notes.push({ id: a.tmp, tmp: true, ideaId: a.ideaId, by: meId, text: a.text, at: nowMs() }); },
   delNote: a => s => { s.notes = s.notes.filter(n => n.id !== a.id); },
+  sticker: a => s => { s.stickers.push({ id: 'tmp' + a.x + a.y, tmp: true, ideaId: a.ideaId, by: meId, kind: a.kind, x: a.x, y: a.y, rot: a.rot, at: nowMs() }); },
   freeze: a => s => {
     const i = s.ideas.find(x => x.id === a.id); if (!i) return;
     i.frozen = a.on !== false;
@@ -217,7 +218,7 @@ const APPLY = {
 };
 const DONE = {
   vote: 'Vote saved', move: 'Moved', place: 'Pencilled in', unplace: 'Back in the junk drawer', want: 'Got it', note: 'Note added',
-  delNote: 'Note erased', addIdea: 'On the fridge', editIdea: 'Saved', delIdea: 'Thrown away', freeze: 'Done', lock: 'Done',
+  delNote: 'Note erased', sticker: 'Slapped on', delSticker: 'Peeled off', band: 'Marked', delBand: 'Cleared', addIdea: 'On the fridge', editIdea: 'Saved', delIdea: 'Thrown away', freeze: 'Done', lock: 'Done',
 };
 
 let queue = Promise.resolve(), tmpN = 0;
@@ -225,6 +226,9 @@ let queue = Promise.resolve(), tmpN = 0;
 function act(action, opts = {}) {
   const a = { ...action };
   if (a.type === 'place' || a.type === 'note') a.tmp = 'tmp' + (++tmpN);
+  // Touching a paper that had gone moldy wipes it clean.
+  const touched = a.type === 'vote' ? (S.slots.find(x => x.id === a.slotId) || {}).ideaId : a.type === 'note' ? a.ideaId : a.type === 'want' ? a.id : null;
+  if (touched && idea(touched) && moldLevel(idea(touched))) { opts = { ...opts, quiet: false, done: 'Squeak! Wiped the mold off.' }; sound('squeak'); }
   const p = { apply: APPLY[a.type] ? APPLY[a.type](a) : null };
   pending.push(p);
   recompute(); render();
@@ -272,13 +276,18 @@ function retryLive() {
   backoff = Math.min(backoff * 2, 30000);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || ui.screen === 'gate') return;
+  if (document.hidden) { if (ui.screen === 'main') store.set('ff.left', String(nowMs())); return; }
+  if (ui.screen === 'gate') return;
+  // Back after a while counts as a new visit: say what changed.
+  if (ui.screen === 'main' && nowMs() - Number(store.get('ff.left') || 0) > 10 * 60e3) loadNews(true);
   refresh();
   if (!es || es.readyState === 2) { dropLive(); connectLive(); }
 });
 window.addEventListener('online', () => { refresh(); connectLive(); });
 // A slow second opinion, in case the stream went quiet without saying so.
 setInterval(() => { if (!document.hidden && ui.screen !== 'gate') refresh(); }, 20000);
+window.addEventListener('pagehide', () => { if (ui.screen === 'main') store.set('ff.left', String(nowMs())); });
+setInterval(() => { if (ui.screen === 'main' && !document.hidden) loadWeather(); }, 3600e3);
 // The clock moves: past hours dim, and "today" changes.
 setInterval(() => { if (ui.screen === 'main' && !document.hidden) render(); }, 60000);
 
@@ -319,6 +328,7 @@ function enter() {
   render();
   connectLive();
   call('/act', { who: meId, action: { type: 'hello' } }).catch(() => {});
+  loadNews(true); loadWeather();
   if (!wide.matches) requestAnimationFrame(() => { const t = $('.daycard.today'); if (t) t.scrollIntoView({ block: 'start' }); });
 }
 async function join(name, mag) {
@@ -399,7 +409,7 @@ function paper(slot, o = {}) {
       slot.placeholderTime ? h('span', { class: 'tag', text: 'time?' }) : null,
       i.confirm ? h('span', { class: 'tag', text: 'call first' }) : null),
     h('div', { class: 'p-mags' },
-      t.in.map(pid => [magnet(person(pid), 'v-in' + (pid === meId ? ' me' : '')),
+      t.in.map(pid => [magnet(person(pid), 'v-in' + (pid === meId ? ' me' : '') + (clash.has(slot.id + '|' + pid) ? ' shiver' : '')),
         ((slot.votes[pid].bringing || []).map(person).filter(Boolean)).map(k => h('span', { class: 'plus', text: '+' + k.name }))]),
       t.out.map(pid => magnet(person(pid), 'v-out' + (pid === meId ? ' me' : ''))),
       h('span', { class: 'p-tally', text: tallyWords(t) })),
@@ -408,13 +418,13 @@ function paper(slot, o = {}) {
     mine ? null : h('span', { class: 'needs-you', text: 'your vote?' }),
     st === 'bright' ? h('button', { class: 'btn lockit', text: 'Lock it in', onclick: e => { e.stopPropagation(); act({ type: 'lock', slotId: slot.id }); } }) : null,
     o.grid && !slot.locked && !slot.tmp ? h('span', { class: 'grip', 'data-resize': slot.id, title: 'Drag to change the length' }) : null);
-  return el;
+  return decorate(el, i, slot);
 }
 
 // A paper with no time yet: it lives in the junk drawer (or the freezer).
 function drawerPaper(i) {
   const wants = (i.wants || []).map(person).filter(Boolean), mine = (i.wants || []).includes(meId);
-  return h('div', {
+  return decorate(h('div', {
     class: `paper stock-${i.type} is-loose${i.frozen ? ' frozen' : ''}`, role: 'button', tabindex: 0, 'data-drag': i.frozen ? null : 'idea', 'data-id': i.id,
     style: { '--tilt': ((hash(i.id) % 2 ? 1 : -1) * 1.2) + 'deg' },
     onclick: () => openPaper(i.id), onkeydown: e => { if (e.key === 'Enter') openPaper(i.id); },
@@ -427,19 +437,23 @@ function drawerPaper(i) {
       ? h('button', { class: 'btn small', text: 'Take out', onclick: e => { e.stopPropagation(); act({ type: 'freeze', id: i.id, on: false }, { done: 'Out of the freezer' }); } })
       : h('div', { class: 'p-actions' },
         h('button', { class: 'btn small' + (mine ? ' on' : ''), 'aria-pressed': mine, text: mine ? '✓ I want to' : 'I want to', onclick: e => { e.stopPropagation(); act({ type: 'want', id: i.id, on: !mine }, { quiet: true }); } }),
-        h('button', { class: 'btn small', text: 'Pick a time', onclick: e => { e.stopPropagation(); openPick(i.id); } })));
+        h('button', { class: 'btn small', text: 'Pick a time', onclick: e => { e.stopPropagation(); openPick(i.id); } }))), i, null);
 }
 
 const lockedOn = day => slotsOn(day).filter(s => s.locked);
 // Each day's locked plans, as train cars in order.
 function train(day) {
-  const cars = lockedOn(day);
+  const cars = lockedOn(day), w = wall(), today = day === w.day;
+  const car = s => {
+    const i = idea(s.ideaId);
+    return h('button', { class: 'car' + (justLocked.has(s.id) ? ' coupling' : ''), onclick: e => { e.stopPropagation(); openPaper(i.id); } }, art('icons', i.icon), h('b', { text: clock(s.start) }), h('span', { text: i.title }));
+  };
+  // Today's engine sits at the current time: plans already under way are behind it.
+  const engine = h('span', { class: 'engine' + (today ? ' puff' : ''), title: today ? 'It is ' + clockFull(w.min) : null }, art('icons', 'train'), today ? [h('i'), h('i'), h('i')] : null);
+  const behind = today ? cars.filter(s => s.start <= w.min) : [];
   return h('div', { class: 'train' + (cars.length ? '' : ' empty') },
-    h('span', { class: 'engine' }, art('icons', 'train')),
-    cars.length ? cars.map(s => {
-      const i = idea(s.ideaId);
-      return h('button', { class: 'car', onclick: e => { e.stopPropagation(); openPaper(i.id); } }, art('icons', i.icon), h('b', { text: clock(s.start) }), h('span', { text: i.title }));
-    }) : h('span', { class: 'car none', text: 'Nothing locked in yet' }));
+    behind.map(car), engine,
+    cars.length ? cars.filter(s => !behind.includes(s)).map(car) : h('span', { class: 'car none', text: 'Nothing locked in yet' }));
 }
 
 // ---------- the time grid ----------
@@ -464,7 +478,10 @@ function layout(slots) {
 
 function dayColumn(day, rowH) {
   const w = wall(), y = m => (m - DAY_START) / STEP * rowH;
-  const col = h('div', { class: 'daycol' + (day < w.day ? ' gone' : ''), 'data-daycol': day, style: { height: ROWS * rowH + 'px', '--row': rowH + 'px' } });
+  const col = h('div', {
+    class: 'daycol' + (day < w.day ? ' gone' : ''), 'data-daycol': day, style: { height: ROWS * rowH + 'px', '--row': rowH + 'px' },
+    onclick: ui.paint ? e => paintTap(e, day) : null,
+  });
   if (day < w.day) col.append(h('div', { class: 'pastshade', style: { height: '100%' } }));
   else if (day === w.day && w.min > DAY_START) {
     col.append(h('div', { class: 'pastshade', style: { height: y(Math.min(w.min, DAY_END)) + 'px' } }));
@@ -476,14 +493,37 @@ function dayColumn(day, rowH) {
     const shut = hrs ? [[DAY_START, Math.max(DAY_START, hrs[0])], [Math.min(DAY_END, hrs[1]), DAY_END]] : [[DAY_START, DAY_END]];
     for (const [a, b] of shut) if (b > a) col.append(h('div', { class: 'hatch', style: { top: y(a) + 'px', height: y(b) - y(a) + 'px' } }, h('span', { text: 'closed' })));
   }
+  // The weather strip down the left: temperature by the hour, and the chance of rain when there is one.
+  const hasWx = !!(wx && wx[day]);
+  if (hasWx) {
+    const lane = h('div', { class: 'wxlane', 'aria-hidden': true });
+    for (let hr = DAY_START / 60; hr < DAY_END / 60; hr++) {
+      const d = wx[day][hr];
+      if (d) lane.append(h('span', { class: 'wx' + (d.rain >= 40 ? ' wet' : ''), style: { top: y(hr * 60) + 'px', height: rowH * 2 + 'px' } }, h('b', { text: d.t + '°' }), d.rain >= 20 ? h('i', { text: d.rain + '%' }) : null));
+    }
+    col.append(lane);
+  }
+  // Marked times down the right, one narrow lane for each person and kind.
+  const lanes = bandLanes(day);
+  const inner = h('div', { class: 'slots', style: { left: hasWx ? '34px' : '0', right: lanes.length * 22 + 'px' } });
+  const g = golden(day);
+  for (const [a, b] of g.windows || []) inner.append(h('button', {
+    class: 'golden', style: { top: y(a) + 'px', height: y(b) - y(a) + 'px' }, onclick: e => { e.stopPropagation(); ticketThere(day, a, b); },
+  }, h('span', { text: `Parents could escape, ${clock(a)} to ${clock(b)}` })));
   for (const o of layout(slotsOn(day).filter(s => !(drag.on && drag.slot && drag.slot.id === s.id)))) {
     const el = paper(o.slot, { grid: true });
     el.style.top = y(o.slot.start) + 'px';
     el.style.height = Math.max(rowH, o.slot.minutes / STEP * rowH) - 3 + 'px';
     el.style.left = `calc(${o.col / o.cols * 100}% + 2px)`;
     el.style.width = `calc(${100 / o.cols}% - 4px)`;
-    col.append(el);
+    inner.append(el);
   }
+  col.append(inner);
+  lanes.forEach((ln, k) => col.append(h('div', { class: 'lane', style: { right: (lanes.length - 1 - k) * 22 + 'px' } }, ln.map(b => h('button', {
+    class: 'band b-' + b.kind, style: { top: y(b.start) + 'px', height: y(b.end) - y(b.start) + 'px' }, title: bandWords(b),
+    onclick: e => { e.stopPropagation(); openSheet({ kind: 'confirm', text: `${bandWords(b)}, ${dayName(b.day)} ${clock(b.start)} to ${clock(b.end)}${b.note ? '. ' + b.note : ''}`, yes: 'Clear it', no: 'Keep it', run: () => act({ type: 'delBand', id: b.id }) }); },
+  }, h('span', { text: bandWords(b) }))))));
+  if (ui.paint && ui.paint.day === day && ui.paint.start != null) col.append(h('div', { class: 'paintmark', style: { top: y(ui.paint.start) + 'px' } }, h('span', { text: 'starts ' + clock(ui.paint.start) })));
   return col;
 }
 function axis(rowH) {
@@ -524,6 +564,7 @@ function doorPhone() {
     return h('section', { class: 'daycard' + (day === w.day ? ' today' : '') + (day < w.day ? ' gone' : '') },
       dayHead(day, { tag: 'button', more: 'Open day ›', onclick: () => { ui.day = day; ui.tab = 'day'; render(); scrollTo(0, 0); } }),
       train(day),
+      (golden(day).windows || []).map(([a, b]) => h('button', { class: 'goldline', onclick: () => ticketThere(day, a, b) }, `Parents could escape, ${clock(a)} to ${clock(b)}`)),
       open.length ? h('div', { class: 'papers' }, open.map(s => paper(s)))
         : h('p', { class: 'empty', text: day < w.day ? 'This day is done.' : lockedOn(day).length ? 'Nothing else is up for a vote.' : 'Nothing pencilled in yet. Pull something out of the junk drawer.' }));
   }));
@@ -531,7 +572,7 @@ function doorPhone() {
 function doorWide() {
   const rowH = 30;
   return h('div', { class: 'door-wide' },
-    h('div', { class: 'gridheads' }, h('div', { class: 'axis-gap' }), S.days.map(day => h('div', { class: 'headcell' }, dayHead(day), train(day)))),
+    h('div', { class: 'gridheads' }, h('div', { class: 'axis-gap' }), S.days.map(day => h('div', { class: 'headcell' }, dayHead(day), train(day), goldPanel(day, true)))),
     h('div', { class: 'gridbody' }, axis(rowH), S.days.map(day => dayColumn(day, rowH))),
     h('section', { class: 'drawer-dock', 'data-dropdrawer': true },
       h('h2', { class: 'hand', text: 'Junk drawer' }), h('p', { class: 'sub', text: 'Ideas with no time yet. Drag one onto a day, or tap it and pick a time.' }),
@@ -544,7 +585,7 @@ function dayView() {
       class: 'daychip' + (d === day ? ' on' : '') + (d < wall().day ? ' gone' : ''), role: 'tab', 'aria-selected': d === day, 'data-daychip': d,
       onclick: () => { ui.day = d; render(); },
     }, h('b', { text: dayShort(d) }), h('span', { text: String(Number(d.slice(8))) })))),
-    dayHead(day), train(day),
+    dayHead(day), train(day), goldPanel(day),
     h('div', { class: 'gridbody one' }, axis(rowH), dayColumn(day, rowH)),
     h('p', { class: 'sub hint', text: 'Hold a paper to drag it. Drag its bottom edge to change how long it is. Swipe for the next day.' }));
 }
@@ -608,24 +649,27 @@ function planView() {
 }
 
 function mainScreen() {
-  const tabs = [['door', 'The Door'], ['day', 'Day'], ['plan', 'The Plan']];
+  const tabs = [['door', 'The Door'], ['day', 'Day'], ['who', "Who's Where"], ['plan', 'The Plan']];
   const tabBar = h('nav', { class: 'tabs', role: 'tablist' }, tabs.map(([id, label]) => h('button', {
     class: 'tab' + (ui.tab === id ? ' on' : ''), role: 'tab', 'aria-selected': ui.tab === id,
-    onclick: () => { ui.tab = id; render(); scrollTo(0, 0); },
+    onclick: () => { ui.tab = id; ui.paint = null; render(); scrollTo(0, 0); },
   }, label)));
-  const n = loose().length;
+  const n = loose().length, pile = unvoted().length;
   let view;
   if (!S.days.length) view = h('p', { class: 'empty big', text: 'The fridge is plugged in, but nothing has been stuck on it yet.' });
   else if (ui.tab === 'plan') view = planView();
   else if (ui.tab === 'day') view = dayView();
+  else if (ui.tab === 'who') view = whoView();
   else view = wide.matches ? doorWide() : doorPhone();
-  return h('div', { class: 'main tab-' + ui.tab },
+  return h('div', { class: 'main tab-' + ui.tab + (ui.paint ? ' painting' : '') },
     h('header', { class: 'top' },
       h('span', { class: 'badge', text: 'The Fridge' }),
       wide.matches ? tabBar : null,
       h('span', { class: 'grow' }),
       wide.matches ? h('button', { class: 'btn primary add-top', onclick: () => openSheet({ kind: 'add' }) }, '+ Add an idea') : null,
+      pile || news.lines.length ? h('button', { class: 'newsbtn' + (pile ? ' hot' : ''), onclick: () => openSheet({ kind: 'gone', skip: [] }) }, pile ? `${pile} to vote` : 'News') : null,
       h('button', { class: 'mebtn', 'aria-label': 'You: ' + me().name, onclick: () => openSheet({ kind: 'me' }) }, magnet(me()), h('span', { text: me().name }))),
+    ui.paint ? paintBanner() : null,
     h('main', { class: 'view' }, view),
     wide.matches ? null : h('div', { class: 'dock' },
       drag.on && drag.kind === 'slot'
@@ -637,8 +681,382 @@ function mainScreen() {
     h('span', { class: 'chrome-handle', 'aria-hidden': true }));
 }
 
+// ---------- weather ----------
+// Hourly temperature and chance of rain, from Open-Meteo (free, no key), kept for an hour.
+// Where the kitchen is comes from the board itself, so it is not written down in this file.
+
+let wx = null;   // { day: [{ t, rain } for each hour] }
+async function loadWeather() {
+  const at = S && S.meta && S.meta.weather;
+  if (!at || !S.days.length) return;
+  const want = S.days.join();
+  try {
+    const c = JSON.parse(store.get('ff.wx') || 'null');
+    if (c && c.days === want && Date.now() - c.at < 3600e3) { wx = c.d; render(); return; }
+  } catch {}
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}&hourly=temperature_2m,precipitation_probability&temperature_unit=fahrenheit&timezone=${encodeURIComponent(TZ)}&start_date=${S.days[0]}&end_date=${S.days[S.days.length - 1]}`);
+    if (!r.ok) return;
+    const j = await r.json(), d = {};
+    j.hourly.time.forEach((t, k) => {
+      if (j.hourly.temperature_2m[k] == null) return;
+      (d[t.slice(0, 10)] = d[t.slice(0, 10)] || [])[Number(t.slice(11, 13))] = { t: Math.round(j.hourly.temperature_2m[k]), rain: j.hourly.precipitation_probability[k] || 0 };
+    });
+    wx = d;
+    store.set('ff.wx', JSON.stringify({ at: Date.now(), days: want, d }));
+    render();
+  } catch {}
+}
+function slotWeather(slot) {
+  const d = wx && wx[slot.day];
+  if (!d) return null;
+  let rain = 0, cold = 999, n = 0;
+  for (let hr = Math.floor(slot.start / 60); hr * 60 < slot.start + slot.minutes; hr++) if (d[hr]) { rain = Math.max(rain, d[hr].rain); cold = Math.min(cold, d[hr].t); n++; }
+  return n ? { rain, cold } : null;
+}
+// Outdoor plans get a warning at 40% rain or more. The train ride also warns below 50°F,
+// since it may not run on wet rails or in the cold.
+function weatherWarnings(i, slot) {
+  const w = i.outdoor ? slotWeather(slot) : null, out = [];
+  if (!w) return out;
+  if (w.rain >= 40) out.push(`Rain is likely then (${w.rain}% chance).`);
+  if (i.icon === 'train' && (w.cold < 50 || w.rain >= 40)) out.push(`The train may not run: ${w.cold < 50 ? `it will be about ${w.cold}°F` : 'the rails may be wet'}.`);
+  return out;
+}
+
+// ---------- mold, stickers and the other things that grow on a paper ----------
+
+// An idea nobody has touched for 24 hours starts to grow mold: more of it every half day.
+function moldLevel(i) {
+  if (!i || i.frozen || S.slots.some(s => s.ideaId === i.id && s.locked)) return 0;
+  const hours = (nowMs() - (i.touched || i.at || nowMs())) / 3600e3;
+  return hours < 24 ? 0 : Math.min(3, 1 + Math.floor((hours - 24) / 12));
+}
+const moldSpots = i => h('span', { class: 'mold', role: 'img', 'aria-label': 'This one is growing mold: nobody has touched it in over a day.' },
+  Array.from({ length: moldLevel(i) * 3 + 2 }, (_, k) => {
+    const n = Math.imul(hash(i.id) + k * 7919, 2654435761) >>> 0;   // scattered, and the same every time for the same paper
+    return h('i', { style: { left: 6 + n % 86 + '%', top: 8 + (n >> 7) % 82 + '%', '--s': 13 + (n >> 3) % 15 + 'px' } });
+  }));
+// A sticker stays where it was slapped, slightly crooked. The Ice Cube melts over 24 hours and leaves a puddle.
+function stickerEl(x, mini, sheet) {
+  const melt = x.kind === 'icecube' ? clamp((nowMs() - x.at) / 86400e3, 0, 1) : 0;
+  const el = h(mini ? 'span' : 'button', {
+    class: `sticker k-${x.kind}${mini ? ' mini' : ''}${x.tmp ? ' pending' : ''}`, 'data-sticker': x.id,
+    style: { left: x.x * 100 + '%', top: x.y * 100 + '%', '--rot': x.rot + 'deg' },
+    'aria-label': mini ? null : `A ${x.kind} sticker. Tap to see who put it there.`,
+    onclick: mini ? null : e => { e.stopPropagation(); if (sheet.arm) return; sheet.peek = sheet.peek === x.id ? null : x.id; render(); },
+  });
+  if (x.kind === 'icecube') {
+    if (melt > 0.04) add(el, h('span', { class: 'puddle', style: { transform: `scale(${0.4 + melt * 0.8})` } }, art('stickers', 'puddle')));
+    if (melt < 1) add(el, h('span', { class: 'cube', style: { transform: `scale(${1 - melt * 0.7})`, opacity: String(1 - melt * 0.4) } }, art('stickers', 'icecube')));
+  } else add(el, art('stickers', x.kind));
+  if (!mini && sheet.peek === x.id) el.classList.add('peeked');
+  return el;
+}
+const STICKER_NAMES = { heart: 'Heart', laugh: 'Crying laughing', train: 'Train', cookie: 'Cookie', dinosaur: 'Dinosaur', monkey: 'Monkey covering its eyes', zzz: 'Zzz', icecube: 'The Ice Cube, a prestigious award', pickleball: 'The Pickleball' };
+function stickerTray(s, i) {
+  return h('section', { class: 'tray' },
+    (() => {
+      // Tap (or press and hold) a sticker to see who did it.
+      const x = s.peek && S.stickers.find(k => k.id === s.peek);
+      if (!x) return null;
+      const by = person(x.by), melted = x.kind === 'icecube' && nowMs() - x.at >= 86400e3;
+      return h('p', { class: 'peekline' }, h('b', { text: `${STICKER_NAMES[x.kind].split(',')[0]}: ` }), `${by ? by.name : 'somebody'} put it there${melted ? ', and it has melted' : ''}. `,
+        x.tmp ? null : h('button', { class: 'btn tiny', text: 'Peel it off', onclick: () => { s.peek = null; act({ type: 'delSticker', id: x.id }); } }));
+    })(),
+    h('p', { class: 'sub', text: s.arm ? 'Now tap the paper where it goes.' : 'Slap a sticker on it:' }),
+    h('div', { class: 'tray-row' }, Object.keys(STICKER_NAMES).map(k => h('button', {
+      class: 'traybtn' + (s.arm === k ? ' on' : ''), 'aria-pressed': s.arm === k, 'aria-label': STICKER_NAMES[k], title: STICKER_NAMES[k],
+      onclick: () => { s.arm = s.arm === k ? null : k; s.peek = null; render(); if (s.arm) { const p = $('.sheet-paper'); if (p) p.scrollIntoView({ block: 'nearest' }); } },
+    }, art('stickers', k)))));
+}
+function slap(e, s, i) {
+  const r = e.currentTarget.getBoundingClientRect();
+  const a = { type: 'sticker', ideaId: i.id, kind: s.arm, x: Math.round(clamp((e.clientX - r.left) / r.width, 0.04, 0.96) * 1000) / 1000, y: Math.round(clamp((e.clientY - r.top) / r.height, 0.06, 0.94) * 1000) / 1000, rot: Math.round(Math.random() * 30 - 15) };
+  s.arm = null;
+  sound('slap');
+  act(a);
+}
+// Everything that sits on top of a small paper: mold, stickers, and the weather.
+function decorate(el, i, slot) {
+  if (moldLevel(i)) { el.classList.add('moldy'); add(el, moldSpots(i)); }
+  const st = S.stickers.filter(x => x.ideaId === i.id);
+  if (st.length) add(el, h('span', { class: 'stuck' }, st.map(x => stickerEl(x, true))));
+  const warn = slot ? weatherWarnings(i, slot) : [];
+  if (warn.length) add(el, h('span', { class: 'p-umb', title: warn.join(' ') }, art('icons', 'umbrella'), warn.some(t => t.startsWith('The train')) ? h('b', { text: 'may not run' }) : null));
+  return el;
+}
+// The Pickleball bounces around its paper once each time someone opens it.
+let bouncedFor = '';
+function bouncePickleball() {
+  const k = ui.sheet && ui.sheet.kind === 'paper' ? ui.sheet.ideaId : '';
+  if (k === bouncedFor) return;
+  bouncedFor = k;
+  if (!k || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const surface = $('.sheet-paper');
+  document.querySelectorAll('.sheet-paper .sticker.k-pickleball').forEach(el => {
+    if (!el.animate) return;
+    const W = surface.clientWidth, H = surface.clientHeight, x0 = el.offsetLeft, y0 = el.offsetTop;
+    const to = (x, y) => `translate(${x - x0}px, ${y - y0}px) translate(-50%, -50%)`;
+    el.animate([{ transform: to(0, H * 0.2) }, { transform: to(W * 0.3, H) }, { transform: to(W * 0.62, H * 0.1) }, { transform: to(W, H * 0.7) }, { transform: to(W * 0.8, H) }, { transform: 'translate(-50%, -50%)' }],
+      { duration: 1500, easing: 'ease-in-out' });
+    sound('bounce');
+  });
+}
+
+// ---------- the day train comes through ----------
+
+function trainCross(slot) {
+  const i = idea(slot.ideaId);
+  if (!i) return;
+  document.querySelectorAll('.crossing').forEach(el => el.remove());
+  const el = h('div', { class: 'crossing', 'aria-hidden': true },
+    h('span', { class: 'cross-car' }, art('icons', i.icon), h('b', { text: clock(slot.start) }), h('span', { text: i.title })),
+    h('span', { class: 'cross-engine' }, art('magnets', 'train'), h('i'), h('i'), h('i')));
+  document.body.append(el);
+  sound('toot');
+  setTimeout(() => el.remove(), 3400);
+}
+// Sounds arrive in the next part; until then this is silent.
+function sound() {}
+
+// ---------- the Golden Window: when could the parents go out together? ----------
+
+const bandWords = b => { const p = person(b.personId), n = p ? p.name : 'Somebody'; return b.kind === 'needsParent' ? `${n} needs a parent` : b.kind === 'canSit' ? `${n} can watch kids` : `${n} is away`; };
+function bandLanes(day) {
+  const lanes = new Map();
+  for (const b of S.bands.filter(b => b.day === day && person(b.personId)).sort((a, b) => a.kind.localeCompare(b.kind) || a.personId.localeCompare(b.personId))) {
+    const k = b.kind + b.personId;
+    if (!lanes.has(k)) lanes.set(k, []);
+    lanes.get(k).push(b);
+  }
+  return [...lanes.values()];
+}
+// Where at least 2 sitters are free and no kid needs a parent, for 90 minutes or more.
+// Nothing is guessed: with no times marked, the answer is a question.
+function golden(day) {
+  const bands = S.bands.filter(b => b.day === day && person(b.personId));
+  const needs = bands.filter(b => b.kind === 'needsParent'), sits = bands.filter(b => b.kind === 'canSit'), away = bands.filter(b => b.kind === 'away');
+  if (day < wall().day) return { past: true };
+  if (!needs.length || !sits.length) return { ask: !needs.length && !sits.length ? 'both' : !needs.length ? 'needs' : 'sits' };
+  const sitters = m => new Set(sits.filter(b => b.start <= m && b.end >= m + STEP && !away.some(a => a.personId === b.personId && a.start < m + STEP && a.end > m)).map(b => b.personId)).size;
+  const needy = m => [...new Set(needs.filter(b => b.start < m + STEP && b.end > m).map(b => b.personId))];
+  const runs = test => {
+    const out = [];
+    let a = null;
+    for (let m = DAY_START; m <= DAY_END; m += STEP) {
+      const ok = m < DAY_END && !isPast(day, m) && test(m);
+      if (ok && a == null) a = m;
+      if (!ok && a != null) { if (m - a >= 90) out.push([a, m]); a = null; }
+    }
+    return out;
+  };
+  const windows = runs(m => sitters(m) >= 2 && !needy(m).length);
+  if (windows.length) return { windows };
+  // No stretch works for every kid, so say what does: the longest one with a single kid left out.
+  let alt = null;
+  for (const kid of new Set(needs.map(b => b.personId))) {
+    for (const r of runs(m => sitters(m) >= 2 && needy(m).every(id => id === kid))) if (!alt || r[1] - r[0] > alt.run[1] - alt.run[0]) alt = { kid, run: r };
+  }
+  if (alt) return { alt };
+  return { none: runs(m => sitters(m) >= 2).length ? 'kids' : 'sitters' };
+}
+function ticketThere(day, a, b) {
+  const t = S.ideas.find(i => i.type === 'babysitting' && !i.frozen);
+  if (!t) return toast('There is no babysitting ticket on the fridge. Add one with + Idea.');
+  const mine = slotsOf(t.id);
+  if (mine.some(s => s.locked)) return toast('The babysitting ticket is locked in already. Unlock it to move it.');
+  if (mine.some(s => s.day === day && s.start === a)) return openPaper(t.id);
+  openSheet({ kind: 'confirm', text: `Parents could escape ${dayName(day)}, ${clock(a)} to ${clock(b)}. Put the babysitting ticket there?`, yes: 'Put the ticket there', no: 'Not now',
+    run: async () => { const r = await act({ type: 'place', ideaId: t.id, day, start: a, minutes: Math.min(t.minutes, b - a) }); if (r) openPaper(t.id); } });
+}
+function goldPanel(day, compact) {
+  const g = golden(day), d = dayName(day);
+  if (g.past) return null;
+  const mark = h('button', { class: 'btn small', text: compact ? 'Mark times' : 'Mark baby and sitter times', onclick: () => openSheet({ kind: 'mark', day }) });
+  let lines;
+  if (g.windows) lines = g.windows.map(([a, b]) => h('button', { class: 'goldline', onclick: () => ticketThere(day, a, b) }, `Parents could escape, ${clock(a)} to ${clock(b)}.`));
+  else if (g.alt) lines = h('p', { text: `No window for everyone ${d}. Longest without ${person(g.alt.kid).name}: ${clock(g.alt.run[0])} to ${clock(g.alt.run[1])}. Take turns?` });
+  else if (g.none) lines = h('p', { text: g.none === 'sitters' ? `No window ${d}: there are never 2 sitters free for 90 minutes.` : `No window ${d}: whenever 2 sitters are free, a kid needs a parent.` });
+  else if (compact) lines = null;
+  else lines = h('p', { text: g.ask === 'both' ? `When could the parents escape ${d}? Nobody has marked baby times or sitter times yet, and the fridge will not guess.`
+    : g.ask === 'needs' ? `Sitters are marked for ${d}, but no baby times. Parents: mark when your kid needs you.`
+      : `Baby times are marked for ${d}, but nobody has said when they can watch kids.` });
+  return h('div', { class: 'goldpanel' + (g.windows ? ' has' : '') + (compact ? ' compact' : '') }, lines, mark);
+}
+function markSheet(s) {
+  const adults = S.people.filter(p => !p.kid), go = (personId, kind) => { ui.paint = { personId, kind, day: s.day || ui.day, start: null }; if (!wide.matches || ui.tab !== 'door') { ui.tab = 'day'; ui.day = ui.paint.day; } ui.sheet = null; render(); };
+  return [
+    h('h2', { id: 'sheet-title', class: 'hand', text: 'Mark times on the day sheet' }),
+    h('p', { class: 'sub', text: 'Pick what to mark, then tap the day sheet where it starts and again where it ends.' }),
+    h('section', { class: 'time' }, h('h3', { text: 'A kid needs a parent' }),
+      h('div', { class: 'chips' }, kids().map(k => h('button', { class: 'chip', text: k.name, onclick: () => go(k.id, 'needsParent') })), h('button', { class: 'chip dashed', text: '+ a kid', onclick: addKid }))),
+    h('section', { class: 'time' }, h('h3', { text: 'Can watch kids' }),
+      h('div', { class: 'chips' }, [me(), ...adults.filter(p => p.id !== meId)].map(p => h('button', { class: 'chip' + (p.id === meId ? ' on' : ''), onclick: () => go(p.id, 'canSit') }, p.id === meId ? 'Me' : p.name)))),
+    h('section', { class: 'time' }, h('h3', { text: 'Is away' }),
+      h('div', { class: 'chips' }, [me(), ...adults.filter(p => p.id !== meId)].map(p => h('button', { class: 'chip', onclick: () => go(p.id, 'away') }, p.id === meId ? 'Me' : p.name)))),
+  ];
+}
+function paintBanner() {
+  const p = ui.paint, who = person(p.personId);
+  const what = !who ? '' : p.kind === 'needsParent' ? `when ${who.name} needs a parent` : p.kind === 'canSit' ? `when ${who.id === meId ? 'you' : who.name} can watch kids` : `when ${who.id === meId ? 'you are' : who.name + ' is'} away`;
+  return h('div', { class: 'paintbar', role: 'status' },
+    h('span', {}, h('b', { text: `Marking ${what}. ` }), p.start == null ? 'Tap the day sheet where it starts.' : `Starts ${clock(p.start)}. Now tap where it ends.`),
+    h('button', { class: 'btn small', text: 'Done', onclick: () => { ui.paint = null; render(); } }));
+}
+// Painting a marked time: tap start, tap end.
+function paintTap(e, day) {
+  const p = ui.paint, r = e.currentTarget.getBoundingClientRect(), rowH = r.height / ROWS;
+  const m = clamp(DAY_START + Math.floor((e.clientY - r.top) / rowH) * STEP, DAY_START, DAY_END - STEP);
+  if (p.start == null || p.day !== day) { p.day = day; p.start = m; render(); return; }
+  const start = Math.min(p.start, m), end = Math.max(p.start, m) + STEP;
+  p.start = null;
+  act({ type: 'band', personId: p.personId, day, start, end, kind: p.kind });
+}
+
+// ---------- Who's Where ----------
+
+// Who is in for two overlapping things: their magnet shivers in both places.
+function findClashes() {
+  const out = new Set(), by = {};
+  if (!S) return out;
+  for (const s of S.slots) for (const [pid, v] of Object.entries(s.votes || {})) {
+    if (v.v !== 'in') continue;
+    for (const id of [pid, ...(v.bringing || [])]) (by[id] = by[id] || []).push(s);
+  }
+  for (const id in by) {
+    const l = by[id];
+    for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) {
+      if (l[a].day === l[b].day && l[a].ideaId !== l[b].ideaId && l[a].start < l[b].start + l[b].minutes && l[b].start < l[a].start + l[a].minutes) { out.add(l[a].id + '|' + id); out.add(l[b].id + '|' + id); }
+    }
+  }
+  return out;
+}
+// A row per person, time across the top. It answers "who has the babies while we're out?"
+function whoView() {
+  const day = ui.day, W = wide.matches ? 62 : 54, x = m => (m - DAY_START) / 60 * W, w = wall();
+  const slots = slotsOn(day);
+  const row = p => {
+    const blocks = [];
+    for (const s of slots) {
+      const mine = (s.votes || {})[p.id], bringer = Object.keys(s.votes || {}).find(id => s.votes[id].v === 'in' && (s.votes[id].bringing || []).includes(p.id));
+      if (!(mine && mine.v === 'in') && !bringer) continue;
+      blocks.push({ a: s.start, b: s.start + s.minutes, text: idea(s.ideaId).title + (bringer && person(bringer) ? ` (with ${person(bringer).name})` : ''), cls: (s.locked ? 'locked' : 'maybe') + (clash.has(s.id + '|' + p.id) ? ' clash' : ''), go: s.ideaId, tag: s.locked ? '' : 'voting' });
+    }
+    for (const b of S.bands.filter(b => b.day === day && b.personId === p.id)) blocks.push({ a: b.start, b: b.end, text: b.kind === 'away' ? (b.note || 'Away') : b.kind === 'canSit' ? 'Can watch kids' : 'Needs a parent', cls: 'mark b-' + b.kind });
+    // A kid nobody is bringing to a locked plan: who are they with?
+    if (p.kid) for (const s of slots.filter(s => s.locked)) {
+      if (blocks.some(k => k.go && k.a < s.start + s.minutes && k.b > s.start)) continue;
+      if (blocks.some(k => k.q && k.a < s.start + s.minutes && k.b > s.start)) continue;
+      blocks.push({ a: s.start, b: s.start + s.minutes, text: 'with: ?', cls: 'q', q: true });
+    }
+    return h('div', { class: 'wrow' + (p.kid ? ' kid' : '') },
+      h('div', { class: 'wname' }, magnet(p, [...clash].some(k => k.endsWith('|' + p.id)) && slots.some(s => clash.has(s.id + '|' + p.id)) ? 'shiver' : ''), h('span', { text: p.name })),
+      h('div', { class: 'wtrack', style: { width: x(DAY_END) + 'px' } },
+        day === w.day && w.min > DAY_START && w.min < DAY_END ? h('i', { class: 'wnow', style: { left: x(w.min) + 'px' } }) : null,
+        blocks.map(k => h(k.go ? 'button' : 'div', { class: 'wblock ' + k.cls, style: { left: x(k.a) + 'px', width: Math.max(20, x(k.b) - x(k.a) - 2) + 'px' }, title: `${k.text}, ${clock(k.a)} to ${clock(k.b)}`, onclick: k.go ? () => openPaper(k.go) : null },
+          h('span', { text: k.text }), k.tag ? h('small', { text: k.tag }) : null))));
+  };
+  const ticks = [];
+  for (let m = DAY_START; m < DAY_END; m += 60) ticks.push(h('span', { class: 'wtick', style: { left: x(m) + 'px' }, text: `${((m / 60 + 11) % 12) + 1}${m < 720 ? 'a' : 'p'}` }));
+  const people = [...S.people.filter(p => !p.kid), ...S.people.filter(p => p.kid)];
+  return h('div', { class: 'whoview' },
+    h('div', { class: 'daychips', role: 'tablist' }, S.days.map(d => h('button', {
+      class: 'daychip' + (d === day ? ' on' : '') + (d < w.day ? ' gone' : ''), role: 'tab', 'aria-selected': d === day, onclick: () => { ui.day = d; render(); },
+    }, h('b', { text: dayShort(d) }), h('span', { text: String(Number(d.slice(8))) })))),
+    h('div', { class: 'wscroll', 'data-day': day },
+      h('div', { class: 'wrow whead' }, h('div', { class: 'wname' }), h('div', { class: 'wtrack', style: { width: x(DAY_END) + 'px' } }, ticks)),
+      people.map(row)),
+    h('p', { class: 'sub hint', text: 'Solid blocks are locked in. Dashed ones are still being voted on. A shivering magnet is in two places at once.' }));
+}
+
+// ---------- While You Were Gone ----------
+
+const news = { lines: [], more: 0 };
+const unvoted = () => S.slots.filter(s => !s.tmp && !(s.votes || {})[meId] && idea(s.ideaId) && !isPast(s.day, s.start + s.minutes)).sort(byTime);
+async function loadNews(arriving) {
+  try {
+    const seen = store.get('ff.seen'), left = Number(store.get('ff.left') || 0);
+    const r = await call('/log' + (seen ? '?since=' + seen : ''));
+    store.set('ff.seen', String(r.last));
+    // What other people did after this device last looked. The first visit has nothing to catch up on.
+    const lines = seen ? r.log.filter(l => l.who !== meId && !l.undone && l.at > left && !['letter', 'undo', 'import'].includes(l.verb)) : [];
+    news.lines = lines.slice(0, 6); news.more = Math.max(0, lines.length - 6);
+    if (arriving && lines.length && ui.screen === 'main' && !ui.sheet && !drag.on) ui.sheet = { kind: 'gone', skip: [] };
+    render();
+  } catch {}
+}
+function pileCard(slot, s) {
+  const i = idea(slot.ideaId), t = tally(slot), stamped = stamp(i, slot.day, slot.start, slot.minutes);
+  const card = h('div', { class: `paper pile-card stock-${i.type}`, 'data-lean': '' },
+    h('div', { class: 'p-head' }, art('icons', i.icon, 'p-icon'), h('span', { class: 'p-title', text: i.title })),
+    h('div', { class: 'p-when' }, slot.locked ? h('span', { class: 'tag lockedtag', text: 'Locked in' }) : null, h('span', { text: `${dayName(slot.day)} ${span(slot)}` }), i.confirm ? h('span', { class: 'tag', text: 'call first' }) : null),
+    i.place ? h('p', { class: 'meta', text: i.place }) : null,
+    stamped ? h('span', { class: 'stamp', text: stamped }) : null,
+    weatherWarnings(i, slot).map(x => h('p', { class: 'wxwarn' }, art('icons', 'umbrella'), x)),
+    h('div', { class: 'p-mags' }, t.in.map(pid => magnet(person(pid), 'v-in')), t.out.map(pid => magnet(person(pid), 'v-out')), t.no.map(pid => magnet(person(pid), 'v-no')), h('span', { class: 'p-tally', text: tallyWords(t) })));
+  // Throw the card: right is "I'm in", left is "not then", up is "go without me".
+  let g = null;
+  const lean = (dx, dy) => dx > 80 ? 'in' : dx < -80 ? 'no' : dy < -80 ? 'out' : '';
+  const stop = () => { if (g) { g = null; holdDraw--; } };
+  card.addEventListener('pointerdown', e => { if (g) return; g = { x: e.clientX, y: e.clientY }; holdDraw++; try { card.setPointerCapture(e.pointerId); } catch {} });
+  card.addEventListener('pointermove', e => {
+    if (!g) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    card.style.transform = `translate(${dx}px, ${Math.min(dy, 24)}px) rotate(${dx / 20}deg)`;
+    card.dataset.lean = lean(dx, dy);
+  });
+  card.addEventListener('pointerup', e => {
+    if (!g) return;
+    const v = lean(e.clientX - g.x, e.clientY - g.y);
+    stop();
+    if (v) pileVote(slot, v); else { card.style.transform = ''; card.dataset.lean = ''; render(); }
+  });
+  card.addEventListener('pointercancel', () => { stop(); render(); });
+  return card;
+}
+const pileVote = (slot, v) => act({ type: 'vote', slotId: slot.id, v, ...(v === 'in' ? { bringing: lastBring() } : {}) });
+function goneSheet(s) {
+  s.skip = s.skip || [];
+  const pile = unvoted(), top = pile.find(x => !s.skip.includes(x.id)), left = pile.filter(x => !s.skip.includes(x.id)).length;
+  return [
+    h('h2', { id: 'sheet-title', class: 'hand', text: news.lines.length ? 'While you were gone' : 'Your pile' }),
+    news.lines.length ? h('ul', { class: 'newslist' }, news.lines.map(l => h('li', { text: l.say })),
+      news.more ? h('li', {}, h('button', { class: 'btn small', text: `and ${news.more} more`, onclick: () => openSheet({ kind: 'log', back: s }) })) : null) : null,
+    top ? [
+      h('p', { class: 'sub', text: `${left} time${left === 1 ? '' : 's'} you have not voted on. Throw the paper, or use the buttons.` }),
+      h('div', { class: 'pile' + (left > 1 ? ' deep' : '') }, pileCard(top, s)),
+      h('div', { class: 'votes pilevotes' },
+        h('button', { class: 'btn vote v-no', onclick: () => pileVote(top, 'no') }, h('span', { class: 'mark', text: '←' }), 'Not then'),
+        h('button', { class: 'btn vote v-out', onclick: () => pileVote(top, 'out') }, h('span', { class: 'mark', text: '↑' }), 'Go without me'),
+        h('button', { class: 'btn vote v-in', onclick: () => pileVote(top, 'in') }, h('span', { class: 'mark', text: '→' }), "I'm in")),
+      h('div', { class: 'sheet-foot' },
+        h('button', { class: 'btn small', text: 'Skip this one', onclick: () => { s.skip.push(top.id); render(); } }),
+        h('button', { class: 'btn small', text: 'Open it', onclick: () => openSheet({ kind: 'paper', ideaId: top.ideaId, back: s }) })),
+    ] : h('p', { class: 'empty big', text: pile.length ? 'That is the pile. The ones you skipped are still on the door.' : 'You are all caught up. Nothing is waiting for your vote.' }),
+    h('div', { class: 'sheet-foot' }, h('button', { class: 'btn small', text: 'Everything that happened', onclick: () => openSheet({ kind: 'log', back: s }) })),
+  ];
+}
+// The whole log, newest first, with Undo beside each line.
+function logSheet(s) {
+  if (!s.rows && !s.loading) {
+    s.loading = true;
+    call('/log').then(r => { s.rows = r.log; s.loading = false; render(); }, e => { s.rows = []; s.loading = false; toast(e.message, { bad: true }); render(); });
+  }
+  const whenWords = at => { const w = wall(at); return `${dayShort(w.day)} ${clockFull(w.min)}`; };
+  return [
+    h('h2', { id: 'sheet-title', class: 'hand', text: 'Everything that happened' }),
+    !s.rows ? h('p', { class: 'sub', text: 'Reading the log…' }) : s.rows.length ? h('ul', { class: 'loglist' }, s.rows.filter(l => l.verb !== 'letter').map(l => h('li', { class: l.undone ? 'undone' : '' },
+      h('div', {}, h('p', { text: l.say }), h('small', { text: whenWords(l.at) + (l.undone ? ' · undone' : '') })),
+      l.canUndo ? h('button', { class: 'btn tiny', text: 'Undo', onclick: async () => { await undo(l.id); s.rows = null; render(); } }) : null)))
+      : h('p', { class: 'sub', text: 'Nothing has happened yet.' }),
+  ];
+}
+
 // ---------- sheets ----------
 
+// The kids this person said they were bringing last time: the starting guess for next time.
+function lastBring() { try { return JSON.parse(store.get('ff.bring') || '[]').filter(id => person(id)); } catch { return []; } }
 function openSheet(s) { ui.sheet = s; render(); }
 function closeSheet() { ui.sheet = ui.sheet && ui.sheet.back ? ui.sheet.back : null; render(); }
 function openPaper(ideaId) { if (idea(ideaId)) openSheet({ kind: 'paper', ideaId }); }
@@ -650,7 +1068,6 @@ const sheetKey = () => ui.sheet ? [ui.sheet.kind, ui.sheet.ideaId, ui.sheet.slot
 
 function voteRow(slot) {
   const mine = (slot.votes || {})[meId], t = tally(slot), st = paperState(slot);
-  const lastBring = () => { try { return JSON.parse(store.get('ff.bring') || '[]').filter(id => person(id)); } catch { return []; } };
   const vote = (v, extra = {}) => act({ type: 'vote', slotId: slot.id, v, ...extra }, { quiet: v == null });
   const pick = (v, label, mark) => h('button', {
     class: `btn vote v-${v}` + (mine && mine.v === v ? ' on' : ''), 'aria-pressed': !!(mine && mine.v === v), disabled: !!slot.tmp,
@@ -667,6 +1084,7 @@ function voteRow(slot) {
       slot.locked ? h('span', { class: 'tag lockedtag', text: 'Locked in' }) : null,
       slot.placeholderTime ? h('span', { class: 'tag', text: 'time is a guess' }) : null,
       stamped ? h('span', { class: 'stamp inline', text: stamped }) : null),
+    weatherWarnings(i, slot).map(t => h('p', { class: 'wxwarn' }, art('icons', 'umbrella'), t)),
     h('div', { class: 'votes' }, pick('in', "I'm in", '✓'), pick('out', 'Go without me', '→'), pick('no', 'Not then', '✕')),
     mine && mine.v === 'in' && kids().length ? h('div', { class: 'chips-line' }, h('span', { class: 'who-label', text: 'Bringing:' }),
       kids().map(k => {
@@ -717,7 +1135,8 @@ function paperSheet(s) {
     act({ type: 'note', ideaId: i.id, text });
   };
   return [
-    h('div', { class: `sheet-paper stock-${i.type}` },
+    h('div', { class: `sheet-paper stock-${i.type}` + (s.arm ? ' armed' : '') + (moldLevel(i) ? ' moldy' : ''), 'data-surface': i.id, onclick: s.arm ? e => slap(e, s, i) : null },
+      moldLevel(i) ? moldSpots(i) : null,
       h('div', { class: 'p-head' }, art('icons', i.icon, 'p-icon'), h('h2', { class: 'p-title', id: 'sheet-title', text: i.title })),
       i.type === 'babysitting' ? h('div', { class: 'ticket-halves' }, h('span', { text: 'Parents out' }), h('span', { text: 'Movie with the kids' })) : null,
       i.place ? h('p', { class: 'place' }, art('icons', 'pin'), h('a', { href: mapLink(i.place), target: '_blank', rel: 'noopener noreferrer', text: i.place })) : null,
@@ -727,7 +1146,10 @@ function paperSheet(s) {
       i.hint ? h('p', { class: 'hintline', text: i.hint }) : null,
       nominated.length && by ? h('p', { class: 'hintline', text: `${by.name} nominated ${list(nominated.map(p => p.name))}.` }) : null,
       hoursToday(),
-      i.type === 'shopping' && notes.length ? h('ul', { class: 'receipt-lines' }, notes.map(n => h('li', {}, h('span', { text: n.text }), h('b', { text: (person(n.by) || { name: '' }).name })))) : null),
+      i.type === 'shopping' && notes.length ? h('ul', { class: 'receipt-lines' }, notes.map(n => h('li', {}, h('span', { text: n.text }), h('b', { text: (person(n.by) || { name: '' }).name })))) : null,
+      h('div', { class: 'stuck live' }, S.stickers.filter(x => x.ideaId === i.id).map(x => stickerEl(x, false, s)))),
+    moldLevel(i) ? h('p', { class: 'moldnote', text: 'Nobody has touched this one in over a day, and it is growing mold. A vote or a note wipes it clean.' }) : null,
+    stickerTray(s, i),
     i.frozen ? h('section', { class: 'time' }, h('p', { text: 'This one is in the freezer: not this trip, kept for next year.' }),
       h('button', { class: 'btn primary', text: 'Take it out of the freezer', onclick: () => act({ type: 'freeze', id: i.id, on: false }, { done: 'Out of the freezer' }) })) : null,
     slots.map(voteRow),
@@ -864,6 +1286,7 @@ function meSheet() {
       onclick: async () => { try { takeServer(await call('/act', { who: meId, action: { type: 'setMagnet', magnet: m } })); } catch (e) { toast(e.message, { bad: true }); } },
     }, art('magnets', m, 'mag big'), h('span', { text: m })))),
     h('div', { class: 'sheet-foot' },
+      h('button', { class: 'btn', text: 'Everything that happened', onclick: () => openSheet({ kind: 'log' }) }),
       h('button', { class: 'btn', text: `Not ${p.name}? Switch`, onclick: () => { meId = null; store.del('ff.me'); ui.sheet = null; ui.screen = 'who'; ui.who = { name: '', pick: false }; render(); } })),
   ];
 }
@@ -875,12 +1298,15 @@ function sheetBody() {
   if (s.kind === 'pick') return pickSheet(s);
   if (s.kind === 'add' || s.kind === 'edit') return ideaForm(s);
   if (s.kind === 'me') return meSheet();
+  if (s.kind === 'gone') return goneSheet(s);
+  if (s.kind === 'log') return logSheet(s);
+  if (s.kind === 'mark') return markSheet(s);
   if (s.kind === 'drawer') return [h('h2', { id: 'sheet-title', class: 'hand', text: 'Junk drawer' }),
     h('p', { class: 'sub', text: 'Ideas with no time yet. Tap one to pick a time, or hold it and drag it onto a day.' }), drawerBody()];
   if (s.kind === 'confirm') return [h('h2', { id: 'sheet-title', class: 'hand', text: s.text }),
     h('div', { class: 'votes' },
       h('button', { class: 'btn primary', text: s.yes, onclick: () => { ui.sheet = null; s.run(); render(); } }),
-      h('button', { class: 'btn', text: 'Leave it', onclick: closeSheet }))];
+      h('button', { class: 'btn', text: s.no || 'Leave it', onclick: closeSheet }))];
   return null;
 }
 let lastSheetKey = '';
@@ -908,17 +1334,20 @@ function toast(text, o = {}) {
 
 // ---------- drawing ----------
 
-let queued = 0;
+let queued = 0, holdDraw = 0, clash = new Set();
+const justLocked = new Set();
 function render() { if (!queued) queued = requestAnimationFrame(draw); }
 let prevSig = null, prevMags = new Set();
 function draw() {
   cancelAnimationFrame(queued); queued = 0;
-  if (resizing) { resizing.dirty = true; return; }
+  if (resizing || holdDraw) return;   // a finger is mid-gesture on something this would replace; it redraws when it lets go
+  clash = findClashes();
   // What a person is in the middle of typing survives a redraw.
   const keep = {};
   document.querySelectorAll('[data-keep]').forEach(el => { keep[el.dataset.keep] = el.value; });
   const a = document.activeElement, focus = a && a.dataset && a.dataset.keep ? { k: a.dataset.keep, s: a.selectionStart, e: a.selectionEnd } : null;
   const sb = $('.sheet-body'), sbTop = sb ? sb.scrollTop : 0, sbKey = lastSheetKey;
+  const ws = $('.wscroll'), wsLeft = ws ? ws.scrollLeft : 0, wsKey = ws ? ws.dataset.day : '';
 
   if (ui.screen !== 'gate' && !S) ui.screen = 'gate';
   if (ui.screen === 'main' && !me()) ui.screen = 'who';
@@ -932,6 +1361,8 @@ function draw() {
   document.querySelectorAll('[data-keep]').forEach(el => { const k = el.dataset.keep; if (k in keep && el.value !== keep[k]) el.value = keep[k]; });
   if (focus) { const el = document.querySelector(`[data-keep="${focus.k}"]`); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(focus.s, focus.e); } catch {} } }
   const sb2 = $('.sheet-body'); if (sb2 && sbKey === lastSheetKey) sb2.scrollTop = sbTop;
+  const ws2 = $('.wscroll');
+  if (ws2) { const first = ws2.querySelector('.wblock, .wnow'); ws2.scrollLeft = wsKey === ws2.dataset.day ? wsLeft : Math.max(0, (first ? Math.min(...[...ws2.querySelectorAll('.wblock, .wnow')].map(el => el.offsetLeft)) : 0) - 24); }
 
   // Papers that changed since the last look sway; magnets that just arrived land with a little bounce.
   if (ui.screen === 'main' && S) {
@@ -939,6 +1370,9 @@ function draw() {
     const mags = new Set();
     for (const s of S.slots) for (const pid in s.votes) mags.add(s.id + pid + s.votes[pid].v);
     if (prevSig) {
+      // A plan that just locked: the engine comes through and couples its car.
+      const fresh = S.slots.filter(s => s.locked && prevSig.has(s.id) && prevSig.get(s.id).split('|')[3] === 'false');
+      if (fresh.length) { for (const s of fresh) justLocked.add(s.id); trainCross(fresh[0]); setTimeout(() => { for (const s of fresh) justLocked.delete(s.id); }, 1500); render(); }
       document.querySelectorAll('.paper[data-id]').forEach(el => { const id = el.dataset.id; if (sig.has(id) && prevSig.get(id) !== sig.get(id)) el.classList.add('sway'); });
       for (const s of S.slots) for (const pid in s.votes) {
         if (prevMags.has(s.id + pid + s.votes[pid].v)) continue;
@@ -948,6 +1382,7 @@ function draw() {
     prevSig = sig; prevMags = mags;
   }
   if (drag.on) aim();
+  bouncePickleball();
 }
 
 // ---------- moving things around ----------
