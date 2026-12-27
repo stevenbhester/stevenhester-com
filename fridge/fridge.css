@@ -552,3 +552,108 @@ html.has-sheet #toasts { bottom: calc(10px + env(safe-area-inset-bottom)); }
   .tabs .tab { font-size: 16px; }
 }
 @media (max-width: 899px) { .dock .tab { padding: 6px 4px; font-size: 15.5px; flex: 1 1 auto; } }
+
+/* ---------- the last additions: letters, pokes, leftovers, the Kid Council ---------- */
+
+/* The handle opens the fridge. On a phone it is a short chrome pull in the top bar. */
+.chrome-handle { padding: 0; cursor: pointer; }
+.handlebtn { width: 48px; height: 48px; flex: none; border: 0; background: none; padding: 0; position: relative; }
+.handlebtn::before { content: ""; position: absolute; left: 17px; top: 5px; width: 14px; height: 38px; border-radius: 8px; background: var(--chrome); border: 1.5px solid #6d7676; box-shadow: -2px 2px 3px rgba(0, 0, 0, .2); }
+.tab-inside .handlebtn::before, .tab-inside .chrome-handle { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* Crayon star from the Kid Council: a mark on the paper, never a vote. */
+.kidstar { position: absolute; right: 3px; bottom: 3px; z-index: 3; display: flex; align-items: center; gap: 1px; padding: 1px 6px 1px 3px; font: 400 17px/1 var(--hand); color: #7a4a00; background: #ffe27a; border: 1.5px dashed #c98a00; border-radius: 12px 14px 11px 15px; transform: rotate(-7deg); pointer-events: none; }
+.kidstar .art { width: 18px; height: 18px; color: #e08a00; }
+.kidcouncil { display: inline-flex; align-items: center; gap: 6px; font: 400 21px/1.1 var(--hand); color: #7a4a00; background: #ffe27a; border: 1.5px dashed #c98a00; border-radius: 12px; padding: 4px 12px 4px 8px; margin: 6px 0; transform: rotate(-1.5deg); }
+.kidcouncil .art { width: 24px; height: 24px; color: #e08a00; }
+
+/* A poked magnet wobbles until its owner has seen the poke. */
+.mag.wobble { animation: wobble .7s ease-in-out infinite; transform-origin: 50% 80%; }
+@keyframes wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-16deg); } 75% { transform: rotate(16deg); } }
+.newslist.pokes { background: #fff3c4; border: 2px solid var(--ink); margin-bottom: 12px; }
+.newslist.pokes li { display: flex; align-items: center; gap: 10px; }
+.newslist.pokes li > span:not(.mag) { flex: 1; font-weight: 650; }
+.newslist.pokes .mag { width: 34px; height: 34px; }
+
+/* Fridge letters along the bottom of the door. */
+.door-extras { margin-top: 22px; display: grid; gap: 12px; }
+.letterwrap .sub { margin-bottom: 6px; min-height: 2.8em; }
+.letters { position: relative; height: 330px; border-radius: 14px; border: 2px dashed rgba(31, 44, 39, .28); background: rgba(255, 255, 255, .22); touch-action: none; overflow: hidden; }
+.letters.placing { border-color: var(--ink); background: rgba(255, 255, 255, .5); cursor: crosshair; }
+.ltr { position: absolute; width: 44px; height: 48px; margin: -24px 0 0 -22px; padding: 0; border: 0; background: none; font: 900 32px/48px var(--sans); text-align: center; transform: rotate(var(--rot, 0deg)); text-shadow: 0 1px 0 rgba(255, 255, 255, .7), 0 2.5px 1.5px rgba(0, 0, 0, .35); touch-action: none; user-select: none; -webkit-user-select: none; }
+.ltr.on { outline: 3px solid var(--ink); outline-offset: -4px; border-radius: 10px; background: #fff; z-index: 2; }
+.ltr.lifted { transform: rotate(var(--rot, 0deg)) scale(1.35); z-index: 3; }
+.councilbtn { justify-self: start; background: #ffe27a; border-style: dashed; }
+.councilbtn .art { width: 24px; height: 24px; color: #e08a00; }
+
+/* Inside the fridge: white enamel, wire shelves, one container for each plan that happened. */
+.inside { background: linear-gradient(180deg, #fbfdfc, #e9f1ee); border: 3px solid var(--ink); border-radius: 18px; padding: 14px 14px 22px; box-shadow: inset 0 10px 24px rgba(0, 0, 0, .1); min-height: 60vh; }
+.inside-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.inside-head h1 { font-size: 34px; line-height: 1.05; }
+.shelf { margin-top: 18px; padding-bottom: 14px; border-bottom: 6px solid #b9c4c2; box-shadow: 0 3px 0 #8f9a9a; }
+.shelf h2 { font-size: 16px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 8px; }
+.tubs { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.tub { position: relative; width: calc(50% - 6px); max-width: 230px; min-height: 124px; padding: 22px 10px 10px; text-align: left; display: grid; gap: 5px; align-content: start; background: rgba(214, 239, 247, .75); border: 2px solid var(--ink); border-radius: 6px 6px 14px 14px; }
+.tub .lid { position: absolute; left: -5px; right: -5px; top: -5px; height: 15px; border-radius: 7px; background: var(--lid, #d6453d); border: 2px solid var(--ink); }
+.tub-label { display: grid; gap: 1px; background: #fff; border: 1.5px solid var(--ink); border-radius: 3px; padding: 3px 7px; transform: rotate(-1deg); }
+.tub-label b { font-size: 21px; line-height: 1.05; font-weight: 400; overflow-wrap: anywhere; }
+.tub-label small { font-size: 13.5px; color: var(--muted); line-height: 1.2; }
+.tub-ask { font-weight: 700; text-decoration: underline; }
+.tub-line { font-size: 15px; font-style: italic; overflow-wrap: anywhere; }
+.spoons { display: inline-flex; gap: 1px; vertical-align: middle; }
+.spoon { width: 17px; height: 24px; }
+.spoon svg, .spoonbtn svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--ink); stroke-width: 1.6; }
+.spoon.full svg, .spoonbtn.full svg { fill: var(--ink); }
+.spoon:not(.full) { opacity: .45; }
+.spoonpick { display: flex; gap: 6px; margin: 10px 0 14px; }
+.spoonbtn { flex: 1; max-width: 68px; height: 76px; padding: 8px 10px; border-radius: 14px; border: 2px solid var(--ink); background: #fff; }
+.spoonbtn.full { background: var(--gold); }
+.btn.cal { margin-top: 8px; }
+
+/* Kid Council: two huge pictures and nothing else. */
+.council { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px; background: #fff7d6; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.council-round { text-align: center; font-weight: 700; color: var(--muted); }
+.council-q { text-align: center; font-size: 30px; line-height: 1.1; }
+.council-pair { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; gap: 12px; }
+.council-pick { min-height: 0; border: 4px solid var(--ink); border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px; box-shadow: 0 7px 0 rgba(0, 0, 0, .2); }
+.council-pick:active { transform: translateY(5px); box-shadow: 0 2px 0 rgba(0, 0, 0, .2); }
+.council-pick.pick-0 { background: #ffd0d0; }
+.council-pick.pick-1 { background: #cfe3ff; }
+.council-pick .art { width: min(40vw, 22vh); height: min(40vw, 22vh); }
+.council-pick span { font-size: 30px; line-height: 1.05; text-align: center; }
+.council-done { text-align: center; font-size: 44px; line-height: 1.05; margin-top: 4vh; }
+.council-results { flex: 1; min-height: 0; overflow: auto; display: grid; gap: 10px; align-content: start; padding: 6px 2px; }
+.council-result { display: flex; align-items: center; gap: 10px; background: #fff; border: 2.5px solid var(--ink); border-radius: 16px; padding: 8px 12px; font-size: 21px; }
+.council-result > .art { width: 44px; height: 44px; flex: none; }
+.council-result b { flex: 1; min-width: 0; }
+.council-result .stars { display: flex; flex: none; }
+.council-result .stars .art { width: 28px; height: 28px; color: #e08a00; }
+.leavebtn { position: relative; overflow: hidden; min-height: 50px; border-radius: 12px; border: 1.5px solid var(--muted); background: rgba(255, 255, 255, .6); color: var(--muted); font-size: 15.5px; touch-action: none; -webkit-touch-callout: none; }
+.leavebtn i { position: absolute; inset: 0; background: var(--mint-lo); transform: scaleX(0); transform-origin: left; }
+.leavebtn.holding i { transform: scaleX(1); transition: transform 2s linear; }
+.leavebtn span { position: relative; }
+.confetti { position: fixed; z-index: 70; width: 11px; height: 15px; border-radius: 2px; pointer-events: none; }
+
+@media (min-width: 900px) {
+  .inside { padding: 20px 24px 30px; }
+  .tub { width: 230px; }
+  .council { padding: 22px 40px 18px; }
+  .council-pair { grid-template-rows: none; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .council-pick .art { width: min(30vw, 44vh); height: min(30vw, 44vh); }
+  .council-pick span, .council-q { font-size: 42px; }
+  .council-results { max-width: 720px; width: 100%; margin: 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .leavebtn.holding i { transform: scaleX(1); } }
+@media print { .door-extras, .btn.cal, .handlebtn { display: none !important; } }
+
+/* The top bar never grows wider than the screen: the name gives way first. */
+.top > * { flex: none; }
+.top > .grow { flex: 1 1 0; min-width: 0; }
+.top > .mebtn { flex: 0 1 auto; min-width: 48px; }
+.top > .tabs { flex: 0 1 auto; min-width: 0; }
+@media (max-width: 899px) {
+  .top { gap: 6px; padding: 0 8px; }
+  .handlebtn { width: 40px; }
+  .handlebtn::before { left: 13px; }
+  .mebtn { padding-right: 10px; }
+}

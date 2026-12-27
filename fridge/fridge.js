@@ -90,7 +90,7 @@ let key = '', meId = null;
 let server = { v: -1, state: null };   // what the server last said
 let S = null;                          // that, plus my changes it has not confirmed yet
 const pending = [];
-const ui = { screen: 'gate', tab: 'door', day: null, sheet: null, gateMsg: '', who: { name: '', pick: false }, paint: null };
+const ui = { screen: 'gate', tab: 'door', day: null, sheet: null, gateMsg: '', who: { name: '', pick: false }, paint: null, council: null, letter: null };
 const wide = matchMedia('(min-width: 900px)');
 
 const person = id => S.people.find(p => p.id === id);
@@ -165,6 +165,7 @@ function takeServer(d, force) {
   server = { v: d.v, state: d.state };
   recompute();
   if (ui.screen === 'main' && !me()) { meId = null; store.del('ff.me'); ui.screen = 'who'; }
+  if (ui.screen === 'main') hearPokes(true);
   render();
 }
 async function refresh() {
@@ -209,6 +210,7 @@ const APPLY = {
   },
   note: a => s => { s.notes.push({ id: a.tmp, tmp: true, ideaId: a.ideaId, by: meId, text: a.text, at: nowMs() }); },
   delNote: a => s => { s.notes = s.notes.filter(n => n.id !== a.id); },
+  letter: a => s => { const l = s.letters.find(x => x.id === a.id); if (l) { l.x = a.x; l.y = a.y; l.rot = a.rot; } },
   sticker: a => s => { s.stickers.push({ id: 'tmp' + a.x + a.y, tmp: true, ideaId: a.ideaId, by: meId, kind: a.kind, x: a.x, y: a.y, rot: a.rot, at: nowMs() }); },
   freeze: a => s => {
     const i = s.ideas.find(x => x.id === a.id); if (!i) return;
@@ -325,6 +327,10 @@ function enter() {
   ui.screen = 'main';
   const w = wall();
   ui.day = S.days.includes(w.day) ? w.day : (S.days.find(d => d > w.day) || S.days[S.days.length - 1] || null);
+  // After the last day, the fridge opens to the leftovers first: the keepsake.
+  if (S.days.length && w.day > S.days[S.days.length - 1]) ui.tab = 'inside';
+  hearPokes(false);
+  if (myPokes().length) ui.sheet = { kind: 'gone', skip: [] };
   render();
   connectLive();
   call('/act', { who: meId, action: { type: 'hello' } }).catch(() => {});
@@ -390,9 +396,10 @@ function whoScreen() {
 
 function paper(slot, o = {}) {
   const i = idea(slot.ideaId), st = paperState(slot), t = tally(slot), mine = (slot.votes || {})[meId];
+  const over = isPast(slot.day, slot.start + slot.minutes);
   const stamped = stamp(i, slot.day, slot.start, slot.minutes);
   const el = h('div', {
-    class: `paper stock-${i.type} is-${st}${o.grid ? ' in-grid' : ''}${slot.tmp ? ' pending' : ''}${mine ? '' : ' unvoted'}${slot.minutes <= 30 ? ' tiny' : slot.minutes <= 60 ? ' short' : ''}`,
+    class: `paper stock-${i.type} is-${st}${o.grid ? ' in-grid' : ''}${slot.tmp ? ' pending' : ''}${mine || over ? '' : ' unvoted'}${slot.minutes <= 30 ? ' tiny' : slot.minutes <= 60 ? ' short' : ''}`,
     role: 'button', tabindex: 0, 'data-drag': 'slot', 'data-id': slot.id,
     'aria-label': `${i.title}, ${dayName(slot.day)} ${span(slot)}, ${slot.locked ? 'locked in, ' : ''}${tallyWords(t)}`,
     style: { '--tilt': ((hash(slot.id) % 2 ? 1 : -1) * (2 + hash(slot.id) % 3 * 0.6)) + 'deg' },
@@ -415,7 +422,7 @@ function paper(slot, o = {}) {
       h('span', { class: 'p-tally', text: tallyWords(t) })),
     t.no.length ? h('div', { class: 'p-tug' }, t.no.map(pid => magnet(person(pid), 'v-no' + (pid === meId ? ' me' : '')))) : null,
     stamped ? h('span', { class: 'stamp', text: stamped }) : null,
-    mine ? null : h('span', { class: 'needs-you', text: 'your vote?' }),
+    mine || over ? null : h('span', { class: 'needs-you', text: 'your vote?' }),
     st === 'bright' ? h('button', { class: 'btn lockit', text: 'Lock it in', onclick: e => { e.stopPropagation(); act({ type: 'lock', slotId: slot.id }); } }) : null,
     o.grid && !slot.locked && !slot.tmp ? h('span', { class: 'grip', 'data-resize': slot.id, title: 'Drag to change the length' }) : null);
   return decorate(el, i, slot);
@@ -567,7 +574,8 @@ function doorPhone() {
       (golden(day).windows || []).map(([a, b]) => h('button', { class: 'goldline', onclick: () => ticketThere(day, a, b) }, `Parents could escape, ${clock(a)} to ${clock(b)}`)),
       open.length ? h('div', { class: 'papers' }, open.map(s => paper(s)))
         : h('p', { class: 'empty', text: day < w.day ? 'This day is done.' : lockedOn(day).length ? 'Nothing else is up for a vote.' : 'Nothing pencilled in yet. Pull something out of the junk drawer.' }));
-  }));
+    }),
+    doorExtras());
 }
 function doorWide() {
   const rowH = 30;
@@ -576,7 +584,8 @@ function doorWide() {
     h('div', { class: 'gridbody' }, axis(rowH), S.days.map(day => dayColumn(day, rowH))),
     h('section', { class: 'drawer-dock', 'data-dropdrawer': true },
       h('h2', { class: 'hand', text: 'Junk drawer' }), h('p', { class: 'sub', text: 'Ideas with no time yet. Drag one onto a day, or tap it and pick a time.' }),
-      drawerBody()));
+      drawerBody()),
+    doorExtras());
 }
 function dayView() {
   const day = ui.day, rowH = wide.matches ? 34 : 44;
@@ -638,7 +647,8 @@ function planView() {
             h('p', { class: 'plan-who', text: g.length ? 'Going: ' + g.join(', ') : 'Nobody has said they are in yet.' }),
             stamp(i, s.day, s.start, s.minutes) ? h('p', { class: 'plan-warn', text: 'Heads up: ' + stamp(i, s.day, s.start, s.minutes) }) : null,
             i.confirm ? h('p', { class: 'plan-warn', text: 'Call first: the hours could not be confirmed.' }) : null,
-            notes.length ? h('ul', { class: 'plan-notes' }, notes.map(n => h('li', {}, h('b', { text: (person(n.by) || {}).name ? person(n.by).name + ': ' : '' }), n.text))) : null));
+            notes.length ? h('ul', { class: 'plan-notes' }, notes.map(n => h('li', {}, h('b', { text: (person(n.by) || {}).name ? person(n.by).name + ': ' : '' }), n.text))) : null,
+            h('button', { class: 'btn small cal', text: 'Add to calendar', onclick: () => calendarFile(s) })));
       })))
       : h('p', { class: 'empty big', text: 'Nothing is locked in yet. When a plan gets enough magnets, lock it in and it shows up here.' }),
     voting.length ? h('section', { class: 'plan-day voting' },
@@ -660,15 +670,19 @@ function mainScreen() {
   else if (ui.tab === 'plan') view = planView();
   else if (ui.tab === 'day') view = dayView();
   else if (ui.tab === 'who') view = whoView();
+  else if (ui.tab === 'inside') view = insideView();
   else view = wide.matches ? doorWide() : doorPhone();
+  if (ui.council) return councilScreen();
+  const poked = myPokes().length;
   return h('div', { class: 'main tab-' + ui.tab + (ui.paint ? ' painting' : '') },
     h('header', { class: 'top' },
       h('span', { class: 'badge', text: 'The Fridge' }),
       wide.matches ? tabBar : null,
       h('span', { class: 'grow' }),
       wide.matches ? h('button', { class: 'btn primary add-top', onclick: () => openSheet({ kind: 'add' }) }, '+ Add an idea') : null,
-      pile || news.lines.length ? h('button', { class: 'newsbtn' + (pile ? ' hot' : ''), onclick: () => openSheet({ kind: 'gone', skip: [] }) }, pile ? `${pile} to vote` : 'News') : null,
-      h('button', { class: 'mebtn', 'aria-label': 'You: ' + me().name, onclick: () => openSheet({ kind: 'me' }) }, magnet(me()), h('span', { text: me().name }))),
+      wide.matches ? null : h('button', { class: 'handlebtn', 'aria-label': 'Look inside the fridge', title: 'Look inside the fridge', onclick: lookInside }),
+      pile || poked || news.lines.length ? h('button', { class: 'newsbtn' + (pile || poked ? ' hot' : ''), onclick: () => openSheet({ kind: 'gone', skip: [] }) }, poked ? 'Poked!' : pile ? `${pile} to vote` : 'News') : null,
+      h('button', { class: 'mebtn', 'aria-label': 'You: ' + me().name, onclick: () => openSheet({ kind: 'me' }) }, magnet(me(), poked ? 'wobble' : ''), h('span', { text: me().name }))),
     ui.paint ? paintBanner() : null,
     h('main', { class: 'view' }, view),
     wide.matches ? null : h('div', { class: 'dock' },
@@ -678,7 +692,7 @@ function mainScreen() {
           h('button', { class: 'btn drawerbtn', onclick: () => openSheet({ kind: 'drawer' }) }, h('span', { class: 'knob' }), `Junk drawer${n ? ` (${n})` : ''}`),
           h('button', { class: 'btn primary fab', 'aria-label': 'Add an idea', onclick: () => openSheet({ kind: 'add' }) }, '+ Idea')),
       tabBar),
-    h('span', { class: 'chrome-handle', 'aria-hidden': true }));
+    h('button', { class: 'chrome-handle', 'aria-label': 'Look inside the fridge', title: 'Look inside the fridge', onclick: lookInside }));
 }
 
 // ---------- weather ----------
@@ -686,6 +700,7 @@ function mainScreen() {
 // Where the kitchen is comes from the board itself, so it is not written down in this file.
 
 let wx = null;   // { day: [{ t, rain } for each hour] }
+let wxTries = 0;
 async function loadWeather() {
   const at = S && S.meta && S.meta.weather;
   if (!at || !S.days.length) return;
@@ -696,7 +711,7 @@ async function loadWeather() {
   } catch {}
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}&hourly=temperature_2m,precipitation_probability&temperature_unit=fahrenheit&timezone=${encodeURIComponent(TZ)}&start_date=${S.days[0]}&end_date=${S.days[S.days.length - 1]}`);
-    if (!r.ok) return;
+    if (!r.ok) throw new Error('weather');
     const j = await r.json(), d = {};
     j.hourly.time.forEach((t, k) => {
       if (j.hourly.temperature_2m[k] == null) return;
@@ -704,8 +719,12 @@ async function loadWeather() {
     });
     wx = d;
     store.set('ff.wx', JSON.stringify({ at: Date.now(), days: want, d }));
+    wxTries = 0;
     render();
-  } catch {}
+  } catch {
+    // The forecast is a nicety: try again a few times, a minute apart, then leave it for the hourly check.
+    if (++wxTries <= 3) setTimeout(loadWeather, 60e3);
+  }
 }
 function slotWeather(slot) {
   const d = wx && wx[slot.day];
@@ -782,6 +801,8 @@ function decorate(el, i, slot) {
   if (moldLevel(i)) { el.classList.add('moldy'); add(el, moldSpots(i)); }
   const st = S.stickers.filter(x => x.ideaId === i.id);
   if (st.length) add(el, h('span', { class: 'stuck' }, st.map(x => stickerEl(x, true))));
+  const stars = (S.kidPicks.find(k => k.id === i.id) || {}).stars;
+  if (stars) add(el, h('span', { class: 'kidstar', title: `Kid Council: ${stars} star${stars === 1 ? '' : 's'}` }, art('icons', 'star'), String(stars)));
   const warn = slot ? weatherWarnings(i, slot) : [];
   if (warn.length) add(el, h('span', { class: 'p-umb', title: warn.join(' ') }, art('icons', 'umbrella'), warn.some(t => t.startsWith('The train')) ? h('b', { text: 'may not run' }) : null));
   return el;
@@ -817,8 +838,47 @@ function trainCross(slot) {
   sound('toot');
   setTimeout(() => el.remove(), 3400);
 }
-// Sounds arrive in the next part; until then this is silent.
-function sound() {}
+// ---------- sounds ----------
+// Off until someone turns them on. Every sound is made here from a few tones and a little noise.
+
+const soundOn = () => store.get('ff.sound') === '1';
+let audio = null;
+function sound(name) {
+  if (!soundOn()) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const t = audio.currentTime + 0.01;
+    const tone = (type, f0, f1, dur, vol, at = 0) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t + at);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + at + dur);
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(vol, t + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+      o.connect(g); g.connect(audio.destination); o.start(t + at); o.stop(t + at + dur + 0.03);
+    };
+    const hiss = (dur, vol, cut, at = 0) => {
+      const n = Math.ceil(audio.sampleRate * dur), buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
+      for (let k = 0; k < n; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / n);
+      const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+      src.buffer = buf; f.type = 'highpass'; f.frequency.value = cut; g.gain.value = vol;
+      src.connect(f); f.connect(g); g.connect(audio.destination); src.start(t + at);
+    };
+    if (name === 'clack') { hiss(0.04, 0.3, 1800); tone('square', 300, 170, 0.05, 0.06); }
+    else if (name === 'toot') { for (const at of [0, 0.3]) { tone('square', 392, 392, at ? 0.5 : 0.2, 0.05, at); tone('square', 494, 494, at ? 0.5 : 0.2, 0.05, at); } }
+    else if (name === 'squeak') { tone('sine', 900, 2200, 0.12, 0.1); tone('sine', 2200, 1300, 0.1, 0.08, 0.13); }
+    else if (name === 'slap') hiss(0.08, 0.35, 250);
+    else if (name === 'bounce') [0, 0.28, 0.52, 0.72].forEach((at, k) => tone('sine', 520 - k * 50, 250, 0.13, 0.1, at));
+    else if (name === 'poke') { tone('triangle', 660, 880, 0.08, 0.1); tone('triangle', 880, 660, 0.1, 0.1, 0.1); }
+    else if (name === 'fanfare') [523, 659, 784, 1047].forEach((f, k) => tone('square', f, f, k === 3 ? 0.5 : 0.14, 0.06, k * 0.15));
+    else if (name === 'silly') {
+      const pick = Math.floor(Math.random() * 4);
+      if (pick === 0) { tone('sine', 180, 620, 0.16, 0.14); tone('sine', 620, 240, 0.2, 0.12, 0.16); }          // boing
+      else if (pick === 1) tone('sine', 300, 1500, 0.32, 0.12);                                                  // slide whistle
+      else if (pick === 2) [0, 0.09, 0.18].forEach(at => tone('square', 700 + Math.random() * 500, 300, 0.07, 0.06, at));   // blips
+      else { tone('sawtooth', 130, 90, 0.3, 0.1); hiss(0.25, 0.12, 120); }                                       // raspberry
+    }
+  } catch {}
+}
 
 // ---------- the Golden Window: when could the parents go out together? ----------
 
@@ -1019,8 +1079,15 @@ const pileVote = (slot, v) => act({ type: 'vote', slotId: slot.id, v, ...(v === 
 function goneSheet(s) {
   s.skip = s.skip || [];
   const pile = unvoted(), top = pile.find(x => !s.skip.includes(x.id)), left = pile.filter(x => !s.skip.includes(x.id)).length;
+  // Pokes are shown once, then marked as seen so the magnet stops wobbling.
+  if (!s.pokes) {
+    s.pokes = myPokes().map(k => ({ by: (person(k.by) || { name: 'Somebody' }).name, ideaId: k.ideaId, title: (idea(k.ideaId) || { title: 'a plan' }).title }));
+    if (s.pokes.length) call('/act', { who: meId, action: { type: 'pokeSeen' } }).then(takeServer, () => {});
+  }
   return [
-    h('h2', { id: 'sheet-title', class: 'hand', text: news.lines.length ? 'While you were gone' : 'Your pile' }),
+    h('h2', { id: 'sheet-title', class: 'hand', text: s.pokes.length ? 'You got poked' : news.lines.length ? 'While you were gone' : 'Your pile' }),
+    s.pokes.length ? h('ul', { class: 'newslist pokes' }, s.pokes.map(k => h('li', {}, magnet(me(), 'wobble'), h('span', { text: `${k.by} poked you about ${k.title}.` }),
+      idea(k.ideaId) ? h('button', { class: 'btn tiny', text: 'Open it', onclick: () => openSheet({ kind: 'paper', ideaId: k.ideaId, back: s }) }) : null))) : null,
     news.lines.length ? h('ul', { class: 'newslist' }, news.lines.map(l => h('li', { text: l.say })),
       news.more ? h('li', {}, h('button', { class: 'btn small', text: `and ${news.more} more`, onclick: () => openSheet({ kind: 'log', back: s }) })) : null) : null,
     top ? [
@@ -1051,6 +1118,238 @@ function logSheet(s) {
       l.canUndo ? h('button', { class: 'btn tiny', text: 'Undo', onclick: async () => { await undo(l.id); s.rows = null; render(); } }) : null)))
       : h('p', { class: 'sub', text: 'Nothing has happened yet.' }),
   ];
+}
+
+// ---------- fridge letters ----------
+// A shared set of alphabet magnets along the bottom of the door. Drag one, or tap it and then
+// tap where it goes. Everyone sees what was spelled.
+
+const LETTER_COLORS = ['#d6453d', '#2e6fb5', '#e3a008', '#2f8f57', '#8a4fb0'];
+function letterBoard() {
+  return h('section', { class: 'letterwrap' },
+    h('p', { class: 'sub', text: ui.letter ? 'Now tap where that letter goes.' : 'Fridge letters. Drag one, or tap it and then tap where it goes.' }),
+    h('div', { class: 'letters' + (ui.letter ? ' placing' : ''), 'data-letters': true },
+      S.letters.map((l, k) => h('button', {
+        class: 'ltr' + (ui.letter === l.id ? ' on' : ''), 'data-letter': l.id, 'aria-label': 'Letter ' + l.ch, 'aria-pressed': ui.letter === l.id,
+        style: { left: l.x * 100 + '%', top: l.y * 100 + '%', '--rot': l.rot + 'deg', color: LETTER_COLORS[k % LETTER_COLORS.length] }, text: l.ch,
+        // The keyboard picks a letter up this way; fingers and mice are handled below.
+        onclick: e => { if (e.detail === 0) { ui.letter = ui.letter === l.id ? null : l.id; render(); } },
+      }))));
+}
+function moveLetter(id, x, y) {
+  sound('clack');
+  act({ type: 'letter', id, x: Math.round(clamp(x, 0.04, 0.96) * 1000) / 1000, y: Math.round(clamp(y, 0.08, 0.92) * 1000) / 1000, rot: Math.round(Math.random() * 16 - 8) }, { quiet: true });
+}
+// The letters sit close together, so a touch picks the nearest one, not whichever is on top.
+let lt = null;
+document.addEventListener('pointerdown', e => {
+  const board = e.target.closest('[data-letters]');
+  if (!board || lt || e.button > 0) return;
+  const box = board.getBoundingClientRect();
+  let el = null, best = 34;
+  for (const b of board.querySelectorAll('[data-letter]')) {
+    const r = b.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+    if (d < best) { best = d; el = b; }
+  }
+  lt = { el, id: el && el.dataset.letter, pid: e.pointerId, x: e.clientX, y: e.clientY, moved: false, box };
+  holdDraw++;
+});
+window.addEventListener('pointermove', e => {
+  if (!lt || e.pointerId !== lt.pid || !lt.el) return;
+  if (!lt.moved && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 6) return;
+  lt.moved = true;
+  lt.el.classList.add('lifted');
+  lt.el.style.left = clamp((e.clientX - lt.box.left) / lt.box.width, 0.04, 0.96) * 100 + '%';
+  lt.el.style.top = clamp((e.clientY - lt.box.top) / lt.box.height, 0.08, 0.92) * 100 + '%';
+});
+const letterEnd = (e, keep) => {
+  if (!lt || e.pointerId !== lt.pid) return;
+  const l = lt, x = (e.clientX - l.box.left) / l.box.width, y = (e.clientY - l.box.top) / l.box.height;
+  lt = null; holdDraw--;
+  noClickUntil = Date.now() + 350;
+  if (!keep) return render();
+  if (l.moved) { ui.letter = null; return moveLetter(l.id, x, y); }
+  // A tap: put down the letter that was picked up, or pick one up.
+  if (ui.letter && ui.letter !== l.id) { const id = ui.letter; ui.letter = null; return moveLetter(id, x, y); }
+  ui.letter = ui.letter ? null : l.id;
+  render();
+};
+window.addEventListener('pointerup', e => letterEnd(e, true));
+window.addEventListener('pointercancel', e => letterEnd(e, false));
+
+// What sits under the day sheets on the door: the letters, and the way in to the Kid Council.
+const doorExtras = () => h('div', { class: 'door-extras' },
+  letterBoard(),
+  h('button', { class: 'btn councilbtn', onclick: startCouncil }, art('icons', 'star'), 'Kid Council: hand the phone to a kid'));
+
+// ---------- poke ----------
+
+const myPokes = () => S ? S.pokes.filter(k => k.to === meId && !k.seen) : [];
+const heardPokes = new Set();
+// A poke that lands while the fridge is open says so at once; ones from before wait in the news.
+function hearPokes(live) {
+  for (const k of myPokes()) {
+    if (heardPokes.has(k.id)) continue;
+    heardPokes.add(k.id);
+    if (live) { toast(`${(person(k.by) || { name: 'Somebody' }).name} poked you about ${(idea(k.ideaId) || { title: 'a plan' }).title}.`); sound('poke'); }
+  }
+}
+async function poke(p, slot) {
+  try {
+    takeServer(await call('/act', { who: meId, action: { type: 'poke', to: p.id, slotId: slot.id } }));
+    sound('poke');
+    toast(`Poked ${p.name}. Their magnet wobbles next time they open the fridge.`);
+  } catch (e) { toast(e.message, { bad: true }); }
+}
+
+// ---------- leftovers: inside the fridge ----------
+
+const SPOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="7.5" rx="4.6" ry="5.8"/><path d="M12 13.3V22" fill="none" stroke-width="2.6" stroke-linecap="round"/></svg>';
+function spoons(n, of = 5) {
+  const el = h('span', { class: 'spoons', role: 'img', 'aria-label': `${n} out of ${of} spoons` });
+  for (let k = 1; k <= of; k++) { const sp = document.createElement('span'); sp.className = 'spoon' + (k <= n ? ' full' : ''); sp.innerHTML = SPOON; el.append(sp); }
+  return el;
+}
+const isOver = s => s.locked && isPast(s.day, s.start + s.minutes);
+function lookInside() { ui.tab = ui.tab === 'inside' ? 'door' : 'inside'; ui.paint = null; render(); scrollTo(0, 0); }
+// Each plan that happened is a labeled container on a shelf.
+function insideView() {
+  const done = S.slots.filter(s => idea(s.ideaId) && isOver(s)).sort(byTime);
+  const tub = s => {
+    const i = idea(s.ideaId), ls = S.leftovers.filter(l => l.slotId === s.id), avg = ls.length ? Math.round(ls.reduce((a, l) => a + l.spoons, 0) / ls.length) : 0;
+    return h('button', { class: 'tub', style: { '--lid': ['#d6453d', '#2e6fb5', '#e3a008', '#2f8f57', '#8a4fb0'][hash(s.id) % 5] }, onclick: () => openSheet({ kind: 'leftover', slotId: s.id }) },
+      h('span', { class: 'lid' }),
+      h('span', { class: 'tub-label' }, h('b', { class: 'hand', text: i.title }), h('small', { text: `${dayShort(s.day)} ${clock(s.start)} · ${goers(s).join(', ') || 'nobody signed up'}` })),
+      ls.length ? spoons(avg) : h('span', { class: 'tub-ask', text: 'How was it?' }),
+      ls.filter(l => l.text).slice(0, 2).map(l => h('span', { class: 'tub-line', text: `"${l.text}"` })));
+  };
+  return h('div', { class: 'inside' },
+    h('div', { class: 'inside-head' }, h('h1', { class: 'hand', text: 'Inside the fridge' }),
+      h('button', { class: 'btn', text: 'Close the door', onclick: lookInside })),
+    h('p', { class: 'sub', text: 'Leftovers: every plan that happened, in a labeled container. Tap one to rate it out of 5 spoons and leave a line.' }),
+    done.length ? S.days.filter(d => done.some(s => s.day === d)).map(d => h('section', { class: 'shelf' },
+      h('h2', { text: `${dayName(d)}, ${dayDate(d)}` }), h('div', { class: 'tubs' }, done.filter(s => s.day === d).map(tub))))
+      : h('p', { class: 'empty big', text: 'Nothing in here yet. When a locked plan is over, it goes in as leftovers.' }));
+}
+function leftoverSheet(s) {
+  const slot = S.slots.find(x => x.id === s.slotId), i = slot && idea(slot.ideaId);
+  if (!i) { ui.sheet = s.back || null; return sheetBody(); }
+  const ls = S.leftovers.filter(l => l.slotId === slot.id), mine = ls.find(l => l.by === meId);
+  if (s.spoons == null) s.spoons = mine ? mine.spoons : 0;
+  return [
+    h('h2', { id: 'sheet-title', class: 'hand', text: `How was ${i.title}?` }),
+    h('p', { class: 'sub', text: `${dayName(slot.day)} ${span(slot)}. Out of 5 spoons:` }),
+    h('div', { class: 'spoonpick', role: 'group', 'aria-label': 'Spoons' }, [1, 2, 3, 4, 5].map(n => {
+      const b = h('button', { class: 'spoonbtn' + (n <= s.spoons ? ' full' : ''), 'aria-label': `${n} spoon${n === 1 ? '' : 's'}`, 'aria-pressed': n === s.spoons, onclick: () => { s.spoons = n; sound('clack'); render(); } });
+      b.innerHTML = SPOON;
+      return b;
+    })),
+    h('form', { class: 'form', onsubmit: e => {
+      e.preventDefault();
+      if (!s.spoons) return toast('Pick how many spoons first.');
+      const text = $('#left-line').value.trim();
+      ui.sheet = s.back || null;
+      act({ type: 'leftover', slotId: slot.id, spoons: s.spoons, text }, { done: 'In the fridge' });
+    } },
+      h('label', { for: 'left-line', text: 'One line about it (optional)' }),
+      h('input', { id: 'left-line', 'data-keep': 'left:' + slot.id, maxlength: 140, value: mine ? mine.text : '', enterkeyhint: 'done' }),
+      h('button', { class: 'btn primary wide', type: 'submit', text: mine ? 'Change my rating' : 'Put the lid on' })),
+    ls.length ? h('section', { class: 'notes' }, h('h3', { text: 'What everyone said' }),
+      h('ul', {}, ls.map(l => h('li', {}, magnet(person(l.by)), h('div', {}, h('b', { text: (person(l.by) || { name: 'Somebody' }).name }), spoons(l.spoons), l.text ? h('p', { text: l.text }) : null))))) : null,
+  ];
+}
+
+// ---------- calendar files ----------
+
+// The moment a kitchen-clock time happens, whatever time zone the device is in.
+function instant(day, min) {
+  let t = Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8)), 0, min);
+  for (let k = 0; k < 2; k++) {
+    const w = wall(t), dayDiff = Math.round((Date.parse(day + 'T00:00:00Z') - Date.parse(w.day + 'T00:00:00Z')) / 86400e3);
+    t += (dayDiff * 1440 + min - w.min) * 60e3;
+  }
+  return t;
+}
+// One .ics per plan, built here in the browser.
+function calendarFile(slot) {
+  const i = idea(slot.ideaId), g = goers(slot), notes = S.notes.filter(n => n.ideaId === i.id);
+  const stampOf = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const esc = t => String(t).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  const fold = line => line.replace(/(.{1,72})/g, '$1\r\n ').replace(/\r\n $/, '');
+  const about = [g.length ? 'Going: ' + g.join(', ') : '', ...notes.map(n => `${(person(n.by) || { name: '' }).name}: ${n.text}`)].filter(Boolean).join('\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//The Fridge//EN', 'BEGIN:VEVENT',
+    `UID:${slot.id}-${slot.day}@the-fridge`, `DTSTAMP:${stampOf(Date.now())}`,
+    `DTSTART:${stampOf(instant(slot.day, slot.start))}`, `DTEND:${stampOf(instant(slot.day, slot.start + slot.minutes))}`,
+    `SUMMARY:${esc(i.title)}`, i.place ? `LOCATION:${esc(i.place)}` : '', about ? `DESCRIPTION:${esc(about)}` : '',
+    'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).map(fold).join('\r\n') + '\r\n';
+  const a = h('a', { href: URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' })), download: (i.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'plan') + '.ics' });
+  document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+
+// ---------- Kid Council ----------
+// Hand the phone to a kid: two huge pictures at a time, five rounds. The results show as a
+// crayon star on the paper and never count as votes. Leaving takes a 2-second hold.
+
+function startCouncil() {
+  const pool = S.ideas.filter(i => !i.frozen);
+  if (pool.length < 2) return toast('The Council needs at least two ideas to choose between.');
+  const pairs = [];
+  let bag = [];
+  while (pairs.length < 5) {
+    if (bag.length < 2) bag = pool.slice().sort(() => Math.random() - 0.5);
+    pairs.push([bag.pop().id, bag.pop().id]);
+  }
+  ui.council = { round: 0, pairs, picks: [], done: false };
+  ui.sheet = null; ui.paint = null;
+  render(); scrollTo(0, 0);
+}
+function confetti(x, y) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const colors = ['#d6453d', '#2e6fb5', '#f2c230', '#2f8f57', '#8a4fb0', '#ff8fb1'];
+  for (let k = 0; k < 28; k++) {
+    const bit = h('i', { class: 'confetti', style: { left: x + 'px', top: y + 'px', background: colors[k % colors.length] } });
+    document.body.append(bit);
+    const a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 190;
+    if (!bit.animate) { bit.remove(); continue; }
+    bit.animate([{ transform: 'translate(0, 0) rotate(0deg)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 140}px) rotate(${Math.random() * 720 - 360}deg)`, opacity: 0 }],
+      { duration: 900 + Math.random() * 500, easing: 'cubic-bezier(.2, .7, .4, 1)' }).onfinish = () => bit.remove();
+  }
+}
+function councilScreen() {
+  const c = ui.council;
+  const pick = (id, e) => {
+    c.picks.push(id);
+    sound('silly'); confetti(e.clientX, e.clientY);
+    if (++c.round >= c.pairs.length) {
+      c.done = true;
+      setTimeout(() => sound('fanfare'), 350);
+      call('/act', { who: meId, action: { type: 'council', picks: c.picks } }).then(takeServer, () => {});
+    }
+    render();
+  };
+  // A grown-up leaves by holding the button for 2 seconds, so a toddler cannot wander into the calendar.
+  let leaving = 0;
+  const leave = h('button', { class: 'leavebtn' }, h('i'), h('span', { text: c.done ? 'Hold for 2 seconds to hand it back' : 'Grown-ups: hold for 2 seconds to leave' }));
+  const stopLeaving = () => { clearTimeout(leaving); leave.classList.remove('holding'); };
+  leave.addEventListener('pointerdown', () => { leave.classList.add('holding'); leaving = setTimeout(() => { ui.council = null; render(); }, 2000); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) leave.addEventListener(ev, stopLeaving);
+  leave.addEventListener('contextmenu', e => e.preventDefault());
+  let body;
+  if (c.done) {
+    const count = {};
+    for (const id of c.picks) count[id] = (count[id] || 0) + 1;
+    body = [h('h1', { class: 'hand council-done', text: 'The Council has spoken.' }),
+      h('div', { class: 'council-results' }, Object.keys(count).filter(idea).sort((a, b) => count[b] - count[a]).map(id => h('div', { class: 'council-result' },
+        art('icons', idea(id).icon), h('b', { text: idea(id).title }), h('span', { class: 'stars' }, Array.from({ length: count[id] }, () => art('icons', 'star'))))))];
+  } else {
+    const [a, b] = c.pairs[c.round].map(idea);
+    if (!a || !b) { c.round++; if (c.round >= c.pairs.length) c.done = true; return councilScreen(); }
+    body = [h('p', { class: 'council-round', text: `Round ${c.round + 1} of ${c.pairs.length}` }),
+      h('h1', { class: 'hand council-q', text: `${a.title} or ${b.title}?` }),
+      h('div', { class: 'council-pair' }, [a, b].map((i, k) => h('button', { class: 'council-pick pick-' + k, onclick: e => pick(i.id, e) }, art('icons', i.icon), h('span', { class: 'hand', text: i.title }))))];
+  }
+  return h('div', { class: 'council' }, body, leave);
 }
 
 // ---------- sheets ----------
@@ -1101,6 +1400,16 @@ function voteRow(slot) {
       REASONS.map(([id, label]) => h('button', { class: 'chip' + (mine.why === id ? ' on' : ''), 'aria-pressed': mine.why === id, text: label, onclick: () => vote('no', { why: mine.why === id ? undefined : id }) }))) : null,
     h('div', { class: 'tallies' }, group(t.in, 'In'), group(t.no, 'Not then'), group(t.out, 'Sitting out'),
       !t.in.length && !t.no.length && !t.out.length ? h('p', { class: 'sub', text: 'No magnets yet. This one is hanging by a strip of tape.' }) : null),
+    (() => {
+      const waiting = slot.tmp ? [] : S.people.filter(p => !p.kid && p.id !== meId && !slot.votes[p.id]);
+      if (!waiting.length) return null;
+      const today = wall().day;
+      return h('div', { class: 'chips-line' }, h('span', { class: 'who-label', text: "Hasn't voted:" }), waiting.map(p => {
+        const done = S.pokes.some(k => k.by === meId && k.to === p.id && k.ideaId === slot.ideaId && k.day === today);
+        return h('button', { class: 'chip', disabled: done, onclick: () => poke(p, slot) }, magnet(p), done ? `${p.name} (poked)` : `Poke ${p.name}`);
+      }));
+    })(),
+    slot.locked && isPast(slot.day, slot.start + slot.minutes) ? h('button', { class: 'btn primary wide', text: 'How was it? Rate the leftovers', onclick: () => openSheet({ kind: 'leftover', slotId: slot.id, back: ui.sheet }) }) : null,
     h('div', { class: 'time-actions' },
       slot.locked
         ? h('button', { class: 'btn', text: 'Unlock', onclick: () => act({ type: 'lock', slotId: slot.id, on: false }) })
@@ -1145,6 +1454,7 @@ function paperSheet(s) {
       i.confirm ? h('p', { class: 'callfirst' }, h('span', { class: 'tag', text: 'call first' }), ' The hours could not be confirmed.') : null,
       i.hint ? h('p', { class: 'hintline', text: i.hint }) : null,
       nominated.length && by ? h('p', { class: 'hintline', text: `${by.name} nominated ${list(nominated.map(p => p.name))}.` }) : null,
+      (S.kidPicks.find(k => k.id === i.id) || {}).stars ? h('p', { class: 'kidcouncil' }, art('icons', 'star'), `Kid Council: ${S.kidPicks.find(k => k.id === i.id).stars} star${S.kidPicks.find(k => k.id === i.id).stars === 1 ? '' : 's'}`) : null,
       hoursToday(),
       i.type === 'shopping' && notes.length ? h('ul', { class: 'receipt-lines' }, notes.map(n => h('li', {}, h('span', { text: n.text }), h('b', { text: (person(n.by) || { name: '' }).name })))) : null,
       h('div', { class: 'stuck live' }, S.stickers.filter(x => x.ideaId === i.id).map(x => stickerEl(x, false, s)))),
@@ -1286,6 +1596,8 @@ function meSheet() {
       onclick: async () => { try { takeServer(await call('/act', { who: meId, action: { type: 'setMagnet', magnet: m } })); } catch (e) { toast(e.message, { bad: true }); } },
     }, art('magnets', m, 'mag big'), h('span', { text: m })))),
     h('div', { class: 'sheet-foot' },
+      h('button', { class: 'btn', 'aria-pressed': soundOn(), text: soundOn() ? 'Sound is on. Turn it off' : 'Sound is off. Turn it on', onclick: () => { store.set('ff.sound', soundOn() ? '0' : '1'); sound('clack'); render(); } }),
+      h('button', { class: 'btn', text: 'Kid Council', onclick: startCouncil }),
       h('button', { class: 'btn', text: 'Everything that happened', onclick: () => openSheet({ kind: 'log' }) }),
       h('button', { class: 'btn', text: `Not ${p.name}? Switch`, onclick: () => { meId = null; store.del('ff.me'); ui.sheet = null; ui.screen = 'who'; ui.who = { name: '', pick: false }; render(); } })),
   ];
@@ -1299,6 +1611,7 @@ function sheetBody() {
   if (s.kind === 'add' || s.kind === 'edit') return ideaForm(s);
   if (s.kind === 'me') return meSheet();
   if (s.kind === 'gone') return goneSheet(s);
+  if (s.kind === 'leftover') return leftoverSheet(s);
   if (s.kind === 'log') return logSheet(s);
   if (s.kind === 'mark') return markSheet(s);
   if (s.kind === 'drawer') return [h('h2', { id: 'sheet-title', class: 'hand', text: 'Junk drawer' }),
@@ -1369,6 +1682,7 @@ function draw() {
     const sig = new Map(S.slots.map(s => [s.id, [s.day, s.start, s.minutes, s.locked, JSON.stringify(s.votes)].join('|')]));
     const mags = new Set();
     for (const s of S.slots) for (const pid in s.votes) mags.add(s.id + pid + s.votes[pid].v);
+    let landed = false;
     if (prevSig) {
       // A plan that just locked: the engine comes through and couples its car.
       const fresh = S.slots.filter(s => s.locked && prevSig.has(s.id) && prevSig.get(s.id).split('|')[3] === 'false');
@@ -1377,8 +1691,10 @@ function draw() {
       for (const s of S.slots) for (const pid in s.votes) {
         if (prevMags.has(s.id + pid + s.votes[pid].v)) continue;
         document.querySelectorAll(`.paper[data-id="${s.id}"] .mag`).forEach(m => { if (m.title === (person(pid) || {}).name) m.classList.add('land'); });
+        landed = true;
       }
     }
+    if (landed) sound('clack');
     prevSig = sig; prevMags = mags;
   }
   if (drag.on) aim();
