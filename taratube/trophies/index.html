@@ -11,10 +11,28 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito:wght@400..800&display=swap" rel="stylesheet">
-<!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
-<link rel="stylesheet" href="../tt.css?v=20261211">
+<!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it (and TT.V in tt.js, and version.txt) whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
+<link rel="stylesheet" href="../tt.css?v=20270102">
 <style>
   .wrap { padding-bottom: 60px; }
+  h2.sec { font: 600 21px/1.1 var(--display); margin: 24px 4px 10px; display: flex; align-items: center; gap: 8px; }
+  h2.sec::before { content: "✦"; color: var(--sun); font-size: 16px; }
+  h2.sec small { margin-left: auto; font: 700 13px/1 var(--body); color: var(--muted); }
+  .bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--peach), var(--blush)); }
+
+  /* Rank */
+  .rank { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: center; margin-bottom: 14px; padding: 14px 16px; border-radius: var(--radius);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--lilac) 22%, var(--surface)), var(--surface)); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .rk-badge { grid-row: span 2; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font: 700 28px/1 var(--display); color: #fff;
+    background: radial-gradient(circle at 35% 30%, #cdbbff, var(--lilac) 60%, var(--lilac-deep)); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .15), 0 0 0 4px color-mix(in srgb, var(--lilac) 25%, var(--surface)); }
+  :root[data-theme="dark"] .rk-badge { color: #2a1430; }
+  .rk-t small { display: block; font: 800 10.5px/1 var(--body); letter-spacing: .14em; color: var(--muted); }
+  .rk-t b { display: block; font: 600 22px/1.15 var(--display); margin: 4px 0 8px; }
+  .rk-foot { grid-column: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .rk-foot em { font: 700 12.5px/1.3 var(--body); font-style: normal; color: var(--muted); }
+  .rk-cert { border: 0; background: var(--surface-2); border-radius: 999px; padding: 0 14px; min-height: 36px; margin: -4px 0; font: 700 13px/1 var(--body); color: var(--lilac-deep); white-space: nowrap; }
+
   /* Queue: awards earned but not yet seen */
   .queue { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; margin-bottom: 14px; padding: 16px; border-radius: var(--radius);
     background: linear-gradient(135deg, color-mix(in srgb, var(--sun) 30%, var(--surface)), color-mix(in srgb, var(--blush) 22%, var(--surface))); border: 1px solid var(--line); box-shadow: var(--shadow); }
@@ -26,19 +44,49 @@
   .q-cap i { position: absolute; inset: 52% 0 0 0; border-radius: 4px 4px 23px 23px / 4px 4px 26px 26px; background: linear-gradient(160deg, var(--peach), var(--blush)); }
   @keyframes qWob { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-9deg); } 86% { transform: rotate(8deg); } 94% { transform: rotate(-4deg); } }
   @media (prefers-reduced-motion: reduce) { .q-cap { animation: none; } }
-  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+
+  /* Coming up */
+  .next { list-style: none; margin: 0; padding: 0; }
+  .next li { display: grid; grid-template-columns: 40px 1fr auto; gap: 2px 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+  .next li:first-child { border-top: 0; padding-top: 2px; }
+  .next li:last-child { padding-bottom: 2px; }
+  .next .ic { grid-row: span 2; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; background: var(--surface-2); filter: grayscale(.5); }
+  .next .k { font-weight: 800; font-size: 15px; min-width: 0; }
+  .next .k small { display: block; font-weight: 600; font-size: 12.5px; color: var(--muted); }
+  .next .v { font: 600 15px/1.1 var(--display); text-align: right; white-space: nowrap; }
+  .next .v small { display: block; font: 700 11.5px/1.2 var(--body); color: var(--muted); }
+  .next .bar { grid-column: 2 / -1; }
+  .next-note { margin: 12px 0 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
   .summary .card { margin: 0; padding: 12px; text-align: center; }
   .summary b { display: block; font: 600 26px/1 var(--display); }
+  .summary b small { font-size: .5em; color: var(--muted); }
   .summary span { font-size: 12px; font-weight: 700; color: var(--muted); }
-  h2.sec { font: 600 21px/1.1 var(--display); margin: 22px 4px 10px; display: flex; align-items: center; gap: 8px; }
-  h2.sec::before { content: "✦"; color: var(--sun); font-size: 16px; }
-  h2.sec small { margin-left: auto; font: 700 13px/1 var(--body); color: var(--muted); }
 
-  /* The cabinet: wooden-ish shelves of medals */
+  /* Ladders: one row per climb */
+  .lads { padding: 4px 14px; }
+  .lad { width: 100%; display: grid; grid-template-columns: 46px 1fr auto; gap: 12px; align-items: center; text-align: left; border: 0; background: none; padding: 11px 0; border-top: 1px solid var(--line); color: var(--ink); }
+  .lad:first-child { border-top: 0; }
+  .lad .m, .tier .m { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; line-height: 1;
+    background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--c1) 35%, #fff) 60%, var(--c1));
+    box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--c2) 45%, transparent), 0 0 0 2.5px color-mix(in srgb, var(--c2) 30%, var(--surface)); }
+  .lad .m.none, .tier.locked .m { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line); filter: grayscale(1); opacity: .5; }
+  .lad .t { min-width: 0; }
+  .lad .t b { display: block; font: 800 15px/1.2 var(--body); }
+  .lad .t small { display: block; font: 600 12.5px/1.25 var(--body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pips { display: flex; gap: 3px; margin-top: 6px; }
+  .pips i { flex: 1; max-width: 22px; height: 5px; border-radius: 9px; background: var(--line); }
+  .pips i.on { background: linear-gradient(90deg, var(--peach), var(--blush)); }
+  .pips i.wait { background: var(--sun); }
+  .lad .n { font: 600 18px/1 var(--display); text-align: right; white-space: nowrap; }
+  .lad .n small { display: block; margin-top: 3px; font: 700 11px/1 var(--body); color: var(--muted); }
+
+  /* Medals on shelves */
   .cabinet { background: linear-gradient(var(--surface), var(--surface-2)); border-radius: var(--radius); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 14px 10px 4px; }
   .shelf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 6px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 7px solid color-mix(in srgb, var(--peach) 55%, var(--surface)); border-radius: 0 0 4px 4px; }
   .shelf:last-child { margin-bottom: 0; }
-  .tro { border: 0; background: none; padding: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative; min-width: 0; }
+  .tro { border: 0; background: none; padding: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative; min-width: 0; color: var(--ink); }
   .tro .m { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; line-height: 1;
     background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--c1) 35%, #fff) 60%, var(--c1));
     box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--c2) 45%, transparent), 0 0 0 3px color-mix(in srgb, var(--c2) 30%, var(--surface)); transition: transform .15s; }
@@ -48,15 +96,20 @@
   .tro.locked .m { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line); filter: grayscale(1); opacity: .45; font-size: 26px; }
   .tro.locked .nm { color: var(--muted); }
   .tro.secret .m { filter: none; opacity: .6; color: var(--muted); font: 600 26px/1 var(--display); }
+  .tro.wait .m { filter: none; opacity: 1; background: color-mix(in srgb, var(--sun) 35%, var(--surface)); box-shadow: inset 0 0 0 2px var(--sun); font-size: 24px; }
 
   .stickers { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
   .stk { border: 0; background: var(--surface-2); border-radius: 16px; aspect-ratio: 1; display: grid; place-items: center; font-size: 28px; position: relative; padding: 0; }
   .stk.got { background: linear-gradient(135deg, color-mix(in srgb, var(--c1) 30%, var(--surface)), color-mix(in srgb, var(--c2) 30%, var(--surface))); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c2) 40%, transparent); }
   .stk:not(.got) { filter: grayscale(1) brightness(0); opacity: .12; }
   .stk .x { position: absolute; bottom: 2px; right: 4px; font: 800 10px/1 var(--body); color: var(--ink); }
+  .stk.shiny { box-shadow: 0 0 0 2.5px #ffd166, 0 0 10px rgba(255, 209, 102, .6); }
+  .stk.holo { background: linear-gradient(135deg, #ffe08a, #ffc1d6 35%, #c9b8ff 65%, #a8e6cf); box-shadow: 0 0 0 2.5px #fff, 0 0 12px rgba(201, 184, 255, .8); }
+  .stk.gold { background: radial-gradient(circle at 35% 30%, #fff, #ffe9b0 50%, #ffd166); box-shadow: 0 0 0 2.5px #ffab57, 0 0 14px rgba(255, 171, 87, .8); }
+  .stk-key { margin: 12px 0 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 
   .feed { list-style: none; margin: 0; padding: 0; }
-  .feed li button { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 10px 12px; margin-bottom: 8px; }
+  .feed li button { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 10px 12px; margin-bottom: 8px; color: var(--ink); }
   .feed .ic { width: 42px; height: 42px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--c1) 40%, #fff)); }
   .feed .t { flex: 1; font-weight: 800; font-size: 15px; min-width: 0; }
   .feed .t small { display: block; font-weight: 600; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
@@ -64,7 +117,8 @@
   .feed .d b { display: block; color: var(--c2); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
   .more { display: block; margin: 6px auto 0; }
   .empty { text-align: center; padding: 40px 10px; color: var(--muted); font-weight: 700; }
-  /* The final trophy: sealed until Operation Tube-Free, gold after. */
+
+  /* The two trophies that come from the button: sealed until it's pressed, gold after. */
   .ult {
     position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; text-decoration: none; color: #fff;
     border-radius: 24px; padding: 14px 14px 14px 12px; margin-bottom: 14px;
@@ -88,11 +142,41 @@
   .feed-grad .t small { color: #d9cbee; }
   .feed-grad .d { color: #d9cbee; }
   .feed-grad .d b { color: #ffd166; }
-  .peek { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(40,15,45,.4); padding: 24px; }
-  .peek > div { background: var(--surface); border-radius: 24px; padding: 22px; text-align: center; max-width: 300px; box-shadow: var(--shadow); }
+
+  /* Pop-ups: a locked trophy's hint, a ladder's rungs, the certificate */
+  .peek { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(40, 15, 45, .45); padding: 20px; }
+  .peek > div { background: var(--surface); border-radius: 24px; padding: 22px; text-align: center; width: min(320px, 100%); box-shadow: var(--shadow); }
   .peek .m { font-size: 44px; filter: grayscale(1); opacity: .5; }
   .peek h3 { font: 600 22px/1.1 var(--display); margin: 8px 0 6px; }
   .peek p { margin: 0; color: var(--muted); font-weight: 700; }
+  .peek .fine { margin-top: 8px; font-size: 12px; }
+  .peek > .rungs { text-align: left; padding: 18px 16px 12px; width: min(380px, 100%); max-height: min(78dvh, 640px); display: flex; flex-direction: column; }
+  .rungs h3 { margin: 0 4px 2px; }
+  .rungs > p { margin: 0 4px 10px; font-size: 13.5px; }
+  .rungs ol { list-style: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .tier { width: 100%; display: grid; grid-template-columns: 46px 1fr auto; gap: 12px; align-items: center; text-align: left; border: 0; background: none; padding: 9px 4px; border-top: 1px solid var(--line); color: var(--ink); }
+  .tier b { display: block; font: 800 14.5px/1.2 var(--body); }
+  .tier small { display: block; font: 600 12.5px/1.25 var(--body); color: var(--muted); }
+  .tier em { font: 700 12px/1.2 var(--body); font-style: normal; color: var(--muted); text-align: right; white-space: nowrap; }
+  .tier.locked b { color: var(--muted); }
+  .tier.wait em { color: var(--blush-deep); }
+  .tier.wait .m { filter: none; opacity: 1; background: color-mix(in srgb, var(--sun) 35%, var(--surface)); box-shadow: inset 0 0 0 2px var(--sun); font-size: 20px; }
+  .lad .m.wait { filter: none; opacity: 1; background: color-mix(in srgb, var(--sun) 35%, var(--surface)); box-shadow: inset 0 0 0 2px var(--sun); font-size: 20px; }
+  .rungs .pill-btn { align-self: center; margin-top: 10px; }
+  .cert { position: relative; padding: 26px 20px 18px !important; width: min(350px, 100%) !important; border: 3px double color-mix(in srgb, var(--sun) 70%, var(--ink)); background: linear-gradient(var(--surface), color-mix(in srgb, var(--sun) 10%, var(--surface))) !important; }
+  .cert .dept { font: 800 11px/1.2 var(--body); letter-spacing: .22em; color: var(--muted); }
+  .cert h3 { font: 600 25px/1.1 var(--display); margin: 6px 0 14px; }
+  .cert p { font: 600 14.5px/1.45 var(--body); color: var(--ink); margin: 0 0 6px; text-wrap: balance; }
+  .cert .who { font: 700 26px/1.1 var(--display); color: var(--blush-deep); margin: 2px 0 10px; }
+  .cert .as { font: 700 22px/1.15 var(--display); color: var(--lilac-deep); margin: 2px 0 6px; text-transform: uppercase; letter-spacing: .03em; }
+  .cert .fine { font-size: 12px; color: var(--muted); }
+  .cert .sig { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin: 16px 6px 14px; text-align: center; font: 700 11px/1.3 var(--body); color: var(--muted); }
+  .cert .sig span { flex: 1; border-top: 1.5px solid var(--line); padding-top: 5px; }
+  .cert .sig b { display: block; font: 600 22px/1 var(--display); color: var(--ink); margin-bottom: 4px; }
+  .cert .seal { width: 44px; height: 44px; margin: -6px auto 10px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; transform: rotate(12deg);
+    background: radial-gradient(circle at 35% 30%, #fff, #ffe9b0 55%, #ffd166); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sun) 60%, var(--surface)); }
+  .cert .acts { display: flex; gap: 8px; }
+  .cert .acts button { flex: 1; justify-content: center; }
 </style>
 </head>
 <body>
@@ -111,100 +195,212 @@
   <div id="main"><div class="empty">Loading…</div></div>
 </div>
 
-<script src="../tt.js?v=20261211"></script>
-<script src="../tt-awards.js?v=20261211"></script>
+<script src="../tt.js?v=20270102"></script>
+<script src="../tt-awards.js?v=20270102"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   TT.sky();
   $('brandStar').outerHTML = TT.STAR;
   const esc = TT.esc;
-  let evs = TT.cached(), awards = [], showAll = false;
+  let evs = TT.cached(), awards = [], showAll = false, busy = false;
   const vars = r => `--c1:${TTA.RAR[r].c1};--c2:${TTA.RAR[r].c2}`;
   const when = d => d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + TT.time(d);
+  const num = n => n.toLocaleString();
+  const [P1, P2] = TT.PARENTS, KID = TT.KID;
 
   TT.menu({ base: '../', here: 'trophies' });
-  if (TT.grad()) $('homeBtn').innerHTML = 'Home';
+  if (TT.ngEnd()) $('homeBtn').innerHTML = 'Home';
+
+  // A pop-up card over the page. Tapping outside it (or a button marked data-close) closes it.
+  function popup(html, cls = '') {
+    const p = document.createElement('div'); p.className = 'peek';
+    p.innerHTML = `<div class="${cls}">${html}</div>`;
+    p.addEventListener('click', e => { if (e.target === p || e.target.closest('[data-close]') || (!cls && !e.target.closest('button'))) p.remove(); });
+    document.body.appendChild(p);
+    return p;
+  }
 
   function render() {
-    const g = TT.grad();
-    if (!evs.length && !g) { $('main').innerHTML = `<div class="empty">${TT.STAR}<p>No trophies yet.<br>Every tube you log earns one.</p><a class="pill-btn" href="../">Log one</a></div>`; return; }
-    awards = TTA.compute(evs, g);
+    const fin = TT.fin(), done = !!fin;
+    if (!evs.length && !done) { $('main').innerHTML = `<div class="empty">${TT.STAR}<p>No trophies yet.<br>Every tube you log earns one.</p><a class="pill-btn" href="../">Log one</a></div>`; return; }
+    awards = TTA.compute(evs, fin);
     const sh = TTA.shelf(awards);
-    const ach = TTA.ACH, stk = TTA.STICKERS;
+    const ach = TTA.ACH, stk = TTA.STICKERS, c = awards.c, S = awards.S;
     const gotA = ach.filter(a => sh.has(a.id)).length, gotS = stk.filter(s => sh.has(s.id)).length;
-    const ult = awards.find(a => a.ult);
-    let h = (ult
-      ? `<a class="ult got" href="../tubefree/"><span class="um">${TTA.ULT.icon}</span><span class="ut"><small>THE FINAL TROPHY ✦ MYTHIC</small><b>${esc(TTA.ULT.name)}</b><em>${esc(TT.longDate(ult.at))}. Watch the celebration.</em></span><span class="ua">›</span></a>`
-      : `<a class="ult" href="../tubefree/"><span class="um">🔒</span><span class="ut"><small>THE FINAL TROPHY</small><b>? ? ?</b><em>Sealed until ${esc(TT.OP)}</em></span><span class="ua">›</span></a>`)
-      + (awards.queue.length ? `<section class="queue">
+    const ult = awards.find(a => a.ult), chap = awards.find(a => a.chap);
+    const rk = awards.rank, q = awards.queue;
+
+    // ----- the two button trophies -----
+    let h = (chap ? `<a class="ult got" href="../tubefree/"><span class="um">${TTA.NGFREE.icon}</span><span class="ut"><small>NO MORE NG TUBE ✦ MYTHIC</small><b>${esc(TTA.NGFREE.name)}</b><em>${esc(TT.longDate(chap.at))}</em></span><span class="ua">›</span></a>` : '')
+      + (ult ? `<a class="ult got" href="../tubefree/"><span class="um">${TTA.ULT.icon}</span><span class="ut"><small>THE FINAL TROPHY ✦ MYTHIC</small><b>${esc(TTA.ULT.name)}</b><em>${esc(TT.longDate(ult.at))}</em></span><span class="ua">›</span></a>`
+        : `<a class="ult" href="../tubefree/"><span class="um">🔒</span><span class="ut"><small>THE FINAL TROPHY</small><b>? ? ?</b><em>${chap ? 'Sealed until there is no tube at all' : `Sealed until ${esc(TT.OP)}`}</em></span><span class="ua">›</span></a>`);
+
+    // ----- rank -----
+    h += `<section class="rank"><div class="rk-badge">${rk.n}</div>
+      <div class="rk-t"><small>${done ? 'RETIRED WITH FULL HONORS AS' : `RANK ${rk.n} OF ${rk.of}`}</small><b>${esc(rk.title)}</b>${done ? '' : `<div class="bar"><i style="width:${(rk.frac * 100).toFixed(1)}%"></i></div>`}</div>
+      <div class="rk-foot"><em>${num(rk.xp)} points${rk.next == null || done ? '' : ` · ${num(rk.next - rk.xp)} to ${esc(rk.nextTitle)}`}</em><button type="button" class="rk-cert" id="certBtn">📜 Certificate</button></div></section>`;
+
+    // ----- earned, not yet opened -----
+    if (q.length) h += `<section class="queue">
         <div class="q-cap" aria-hidden="true"><i></i></div>
-        <div class="q-t"><b>${awards.queue.length} earned award${awards.queue.length === 1 ? '' : 's'} waiting</b><small>Earned on a log that showed a different one. Open them one at a time.</small></div>
-        <button class="big-btn" id="pullBtn" type="button">Reveal one</button></section>` : '')
-      + `<section class="summary">
-      <div class="card"><b>${awards.length}</b><span>awards won</span></div>
-      <div class="card"><b>${gotA}<small style="font-size:.5em;color:var(--muted)">/${ach.length}</small></b><span>trophies</span></div>
-      <div class="card"><b>${gotS}<small style="font-size:.5em;color:var(--muted)">/${stk.length}</small></b><span>stickers</span></div></section>`;
+        <div class="q-t"><b>${q.length} award${q.length === 1 ? '' : 's'} waiting</b><small>Already earned. Open ${q.length === 1 ? 'it' : 'them one at a time'}.</small></div>
+        <button class="big-btn" id="pullBtn" type="button">Open one</button></section>`;
 
-    // Trophy shelves: earned first by rarity, then locked.
-    const order = [...ach].sort((a, b) => (sh.has(b.id) - sh.has(a.id)) || (TTA.RAR[b.rarity].n - TTA.RAR[a.rarity].n));
-    h += `<h2 class="sec">Trophies <small>tap one</small></h2><section class="cabinet">`;
-    for (let k = 0; k < order.length; k += 4) {
-      h += '<div class="shelf">' + order.slice(k, k + 4).map(a => {
-        const got = sh.get(a.id);
-        if (got) return `<button type="button" class="tro" data-id="${a.id}" style="${vars(a.rarity)}"><span class="m">${a.icon}</span><span class="nm">${esc(a.name)}</span>${got.length > 1 ? `<span class="x">×${got.length}</span>` : ''}</button>`;
-        if (a.secret) return `<button type="button" class="tro locked secret" data-lock="${a.id}"><span class="m">?</span><span class="nm">Secret</span></button>`;
-        return `<button type="button" class="tro locked" data-lock="${a.id}"><span class="m">${a.icon}</span><span class="nm">${esc(a.name)}</span></button>`;
-      }).join('') + '</div>';
+    // ----- coming up -----
+    const timed = awards.next.filter(x => x.eta && !x.far).sort((a, b) => a.eta - b.eta).slice(0, 4);
+    const counted = awards.next.filter(x => !x.eta && x.have > 0 && x.frac < 1).slice(0, 4);
+    const row = (x, right, sub) => `<li><span class="ic">${x.def.secret ? '❓' : x.def.icon}</span><span class="k">${esc(x.def.secret ? 'Secret trophy' : x.def.name)}<small>${esc(sub)}</small></span>
+      <span class="v">${right}</span><div class="bar"><i style="width:${(x.frac * 100).toFixed(1)}%"></i></div></li>`;
+    if (timed.length || counted.length) {
+      h += `<h2 class="sec">Coming up</h2><section class="card"><ul class="next">`
+        + timed.map(x => row(x, `${esc(TT.dur(Math.max(0, x.eta - Date.now()), { short: true }))}<small>to go</small>`, x.soft || x.def.hint)).join('')
+        + counted.map(x => row(x, `${x.have}<small>of ${x.need}</small>`, x.def.hint)).join('') + '</ul>'
+        + (timed.length ? `<p class="next-note">The timed ones arrive by themselves if things stay calm. Nothing to log.</p>` : '') + '</section>';
     }
-    h += '</section>';
 
+    h += `<section class="summary">
+      <div class="card"><b>${num(awards.length)}</b><span>awards in all</span></div>
+      <div class="card"><b>${gotA}<small>/${ach.length}</small></b><span>trophies</span></div>
+      <div class="card"><b>${gotS}<small>/${stk.length}</small></b><span>stickers</span></div></section>`;
+
+    // ----- the cabinet, by kind -----
+    // earned and still in a capsule: by its own id, or (monthly reports, quiet weeks) by any of its dated keys
+    const boxedUp = a => awards.waiting.has(a.id) || [...awards.waiting].some(k => k.startsWith(a.id + '-'));
+    const medal = a => {
+      const got = sh.get(a.id);
+      if (got) return `<button type="button" class="tro" data-id="${a.id}" style="${vars(a.rarity)}"><span class="m">${a.icon}</span><span class="nm">${esc(a.name)}</span>${got.length > 1 ? `<span class="x">×${got.length}</span>` : ''}</button>`;
+      if (boxedUp(a)) return `<button type="button" class="tro locked wait" data-lock="${a.id}"><span class="m">🎁</span><span class="nm">In a capsule</span></button>`;
+      if (a.secret) return `<button type="button" class="tro locked secret" data-lock="${a.id}"><span class="m">?</span><span class="nm">Secret</span></button>`;
+      return `<button type="button" class="tro locked" data-lock="${a.id}"><span class="m">${a.icon}</span><span class="nm">${esc(a.name)}</span></button>`;
+    };
+    const shelves = list => {
+      let s = '';
+      for (let k = 0; k < list.length; k += 4) s += '<div class="shelf">' + list.slice(k, k + 4).map(medal).join('') + '</div>';
+      return s;
+    };
+    const ladder = f => {
+      const have = f.tiers.filter(t => sh.has(t.id)), top = have[have.length - 1], nxt = f.tiers.find(t => !sh.has(t.id) && !awards.waiting.has(t.id));
+      const boxed = !top && f.tiers.some(t => awards.waiting.has(t.id));          // nothing opened yet, but something is in a capsule
+      const now = f.timed ? (() => { const b = f.tiers[0].live.base(S); return b && !done ? TT.dur(Date.now() - b, { short: true }) : ''; })() : String(c[f.fam] || 0);
+      return `<button type="button" class="lad" data-fam="${f.fam}"><span class="m${top ? '' : boxed ? ' wait' : ' none'}" style="${top ? vars(top.rarity) : ''}">${top ? top.icon : boxed ? '🎁' : f.tiers[0].icon}</span>
+        <span class="t"><b>${esc(f.label)}</b><small>${top ? esc(top.name) : boxed ? 'Waiting to be opened' : 'Not started'}${nxt && !done ? ` · next: ${esc(nxt.live ? nxt.hint.replace(/^One tube, /, '') : String(nxt.need))}` : ''}</small>
+          <span class="pips">${f.tiers.map(t => `<i class="${sh.has(t.id) ? 'on' : awards.waiting.has(t.id) ? 'wait' : ''}"></i>`).join('')}</span></span>
+        <span class="n">${esc(now)}<small>${f.timed ? (now ? 'so far' : '') : `${have.length} of ${f.tiers.length}`}</small></span></button>`;
+    };
+    for (const [cat, label] of TTA.CATS) {
+      const fams = Object.values(TTA.FAMS).filter(f => f.cat === cat);
+      let loose = ach.filter(a => a.cat === cat && !a.fam && a.id !== 'report')
+        .sort((a, b) => (sh.has(b.id) - sh.has(a.id)) || (boxedUp(b) - boxedUp(a)) || (TTA.RAR[b.rarity].n - TTA.RAR[a.rarity].n));
+      // secrets not yet found share one tile instead of a wall of question marks
+      const hidden = loose.filter(a => a.secret && !sh.has(a.id) && !boxedUp(a));
+      if (hidden.length > 1) loose = loose.filter(a => !hidden.includes(a));
+      const all = ach.filter(a => a.cat === cat);
+      h += `<h2 class="sec">${esc(label)} <small>${all.filter(a => sh.has(a.id)).length} of ${all.length}</small></h2>`;
+      if (fams.length) h += `<section class="card lads">${fams.map(ladder).join('')}</section>`;
+      if (cat === 'time') {
+        const reports = sh.get('report') || [];
+        h += `<section class="cabinet">` + (reports.length
+          ? shelves2(reports.map((a, k) => `<button type="button" class="tro" data-report="${k}" style="${vars(a.def.rarity)}"><span class="m">${a.def.icon}</span><span class="nm">${esc(TTA.nameOf(a).replace(/^The | Report$/g, ''))}</span></button>`))
+          : `<div class="shelf">${medal(TTA.BY.report)}</div>`) + '</section>';
+      } else if (loose.length || hidden.length > 1) {
+        const more = hidden.length > 1 ? `<button type="button" class="tro locked secret" data-hidden="${hidden.length}"><span class="m">?</span><span class="nm">${hidden.length} more, still secret</span></button>` : '';
+        const cells = loose.map(medal).concat(more ? [more] : []);
+        h += `<section class="cabinet">${shelves2(cells)}</section>`;
+      }
+    }
+    function shelves2(cells) { let s = ''; for (let k = 0; k < cells.length; k += 4) s += '<div class="shelf">' + cells.slice(k, k + 4).join('') + '</div>'; return s; }
+
+    // ----- stickers -----
     h += `<h2 class="sec">Sticker book <small>${gotS} of ${stk.length}</small></h2><section class="card"><div class="stickers">` +
-      stk.map(s => { const got = sh.get(s.id); return `<button type="button" class="stk${got ? ' got' : ''}" ${got ? `data-id="${s.id}"` : 'disabled aria-label="Not found yet"'} style="${vars(s.rarity)}">${s.icon}${got && got.length > 1 ? `<span class="x">×${got.length}</span>` : ''}</button>`; }).join('') +
-      '</div></section>';
+      stk.map(s => { const got = sh.get(s.id), f = got && TTA.foil(got.length); return `<button type="button" class="stk${got ? ' got' : ''}${f ? ' ' + f[0] : ''}" ${got ? `data-id="${s.id}"` : 'disabled aria-label="Not found yet"'} style="${vars(s.rarity)}">${s.icon}${got && got.length > 1 ? `<span class="x">×${got.length}</span>` : ''}</button>`; }).join('') +
+      '</div><p class="stk-key">Pull the same sticker again and it turns shiny, then holographic, then gold.</p></section>';
 
-    // Everything Operation Tube-Free unlocked is one line in the log, not eighty.
+    // ----- the log of awards. What the button unlocked is one line, not a hundred. -----
     const gradList = awards.filter(a => a.grad);
-    const feed = awards.filter(a => !a.grad).reverse();
+    const feed = awards.filter(a => !a.grad && !a.ult && !a.chap && !a.folded).reverse();
     const shown = showAll ? feed : feed.slice(0, 25);
-    h += `<h2 class="sec">Award log <small>${awards.length} total</small></h2><ul class="feed">` +
-      (gradList.length ? `<li><a class="feed-grad" href="../tubefree/"><span class="ic">${TTA.ULT.icon}</span>
-        <span class="t">${esc(TT.OP)}<small>Everything unlocked: ${gradList.length - 1} trophies and stickers, and the final trophy</small></span>
-        <span class="d"><b>Mythic</b>${esc(when(gradList[0].at))}</span></a></li>` : '') + shown.map((a, k) => `<li><button type="button" data-feed="${k}" style="${vars(a.def.rarity)}">
-      <span class="ic">${a.def.icon}</span><span class="t">${esc(a.def.name)}<small>${esc(a.detail)}</small></span>
+    h += `<h2 class="sec">Award log <small>${num(awards.length)} in all</small></h2><ul class="feed">` +
+      (ult ? `<li><a class="feed-grad" href="../tubefree/"><span class="ic">${TTA.ULT.icon}</span><span class="t">${esc(TTA.ULT.name)}<small>No more tubes</small></span><span class="d"><b>Mythic</b>${esc(when(ult.at))}</span></a></li>` : '') +
+      (chap ? `<li><a class="feed-grad" href="../tubefree/"><span class="ic">${TTA.NGFREE.icon}</span><span class="t">${esc(TTA.NGFREE.name)}<small>No more NG tube</small></span><span class="d"><b>Mythic</b>${esc(when(chap.at))}</span></a></li>` : '') +
+      (gradList.length ? `<li><a class="feed-grad" href="../tubefree/"><span class="ic">🎁</span>
+        <span class="t">Everything else<small>${gradList.length} trophies and stickers, handed over the day the ${chap ? 'NG tube' : 'tubes'} ended</small></span>
+        <span class="d">${esc(when(gradList[0].at))}</span></a></li>` : '') + shown.map((a, k) => `<li><button type="button" data-feed="${k}" style="${vars(a.def.rarity)}">
+      <span class="ic">${a.def.icon}</span><span class="t">${esc(TTA.nameOf(a))}<small>${esc(a.detail)}</small></span>
       <span class="d"><b>${TTA.RAR[a.def.rarity].label}</b>${esc(when(a.at))}</span></button></li>`).join('') + '</ul>';
     if (!showAll && feed.length > 25) h += `<button class="pill-btn more" id="more" type="button">Show all ${feed.length}</button>`;
     $('main').innerHTML = h;
 
-    document.querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
-      TTA.unlock();
-      const list = sh.get(b.dataset.id);
-      const last = list[list.length - 1];
-      TTA.reveal({ ...last, n: list.length }, { capsule: false, history: [...list].reverse() });
-    });
+    // ----- taps -----
+    const replay = (list) => { TTA.unlock(); const last = list[list.length - 1]; TTA.reveal({ ...last, n: list.length }, { capsule: false, history: [...list].reverse().map(x => ({ at: x.earned || x.at, detail: x.detail })) }); };
+    document.querySelectorAll('[data-id]').forEach(b => b.onclick = () => replay(sh.get(b.dataset.id)));
+    document.querySelectorAll('[data-report]').forEach(b => b.onclick = () => { TTA.unlock(); TTA.reveal(sh.get('report')[b.dataset.report], { capsule: false }); });
     document.querySelectorAll('[data-feed]').forEach(b => b.onclick = () => { TTA.unlock(); TTA.reveal(shown[b.dataset.feed], { capsule: false }); });
     document.querySelectorAll('[data-lock]').forEach(b => b.onclick = () => {
-      const a = TTA.BY[b.dataset.lock];
-      const p = document.createElement('div'); p.className = 'peek';
-      p.innerHTML = `<div><div class="m">${a.secret ? '❓' : a.icon}</div><h3>${a.secret ? 'Secret trophy' : esc(a.name)}</h3><p>${a.secret ? 'Keep logging to find out…' : esc(a.hint)}</p><p style="margin-top:8px;font-size:12px">${TTA.RAR[a.rarity].label} · tap to close</p></div>`;
-      p.onclick = () => p.remove(); document.body.appendChild(p);
+      const a = TTA.BY[b.dataset.lock], waiting = awards.waiting.has(a.id) || [...awards.waiting].some(k => k.startsWith(a.id + '-'));
+      popup(`<div class="m">${waiting ? '🎁' : a.secret ? '❓' : a.icon}</div><h3>${waiting ? 'Already earned' : a.secret ? 'Secret trophy' : esc(a.name)}</h3>
+        <p>${waiting ? 'This one is in a capsule at the top of the page, waiting to be opened.' : a.secret ? 'Keep going to find out…' : esc(a.hint)}</p><p class="fine">${waiting ? '' : TTA.RAR[a.rarity].label + ' · '}tap to close</p>`);
     });
-    // Reveal one queued award, picked at random. It's saved first, so once seen it stays seen on both phones.
+    document.querySelectorAll('[data-hidden]').forEach(b => b.onclick = () => popup(`<div class="m">❓</div><h3>${b.dataset.hidden} secret trophies</h3>
+      <p>Odd times, certain dates, things that just happen. They show themselves when they're earned.</p><p class="fine">tap to close</p>`));
+    document.querySelectorAll('[data-fam]').forEach(b => b.onclick = () => {
+      const f = TTA.FAMS[b.dataset.fam];
+      const base = f.timed ? f.tiers[0].live.base(S) : null;
+      const sub = f.timed ? (base && !done ? `${TT.dur(Date.now() - base, { short: true })} so far this time` : '') : `${c[f.fam] || 0} so far`;
+      const p = popup(`<h3>${esc(f.label)}</h3><p>${esc(sub)}</p><ol>` + f.tiers.map(t => {
+        const got = sh.get(t.id), wait = awards.waiting.has(t.id);
+        const needs = t.live ? t.hint : `${t.need}`;
+        return `<li><button type="button" class="tier${got ? '' : wait ? ' locked wait' : ' locked'}" ${got ? `data-tier="${t.id}"` : ''} style="${vars(t.rarity)}"><span class="m">${got ? t.icon : wait ? '🎁' : t.icon}</span>
+          <span><b>${esc(got || !t.secret ? t.name : 'Secret')}</b><small>${esc(needs)} · ${TTA.RAR[t.rarity].label}</small></span>
+          <em>${got ? esc(TT.shortDate(got[0].earned || got[0].at)) : wait ? 'in a capsule' : f.timed ? '' : `${Math.max(0, t.need - (c[f.fam] || 0))} to go`}</em></button></li>`;
+      }).join('') + `</ol><button type="button" class="pill-btn" data-close>Close</button>`, 'rungs');
+      p.querySelectorAll('[data-tier]').forEach(t => t.onclick = () => { p.remove(); replay(sh.get(t.dataset.tier)); });
+    });
+    $('certBtn').onclick = () => certificate(rk, c, done);
     const pullBtn = $('pullBtn');
-    if (pullBtn) pullBtn.onclick = async () => {
-      TTA.unlock();
-      const q = awards.queue, p = q[Math.floor(Math.random() * q.length)];
-      pullBtn.disabled = true; pullBtn.textContent = 'Opening…';
-      try {
-        const shown = await TT.reveal(p.key);
-        TTA.reveal({ id: p.def.id, def: p.def, detail: p.detail, n: 1, at: new Date(shown[p.key]), revealed: true }, { onClose: render });
-      } catch (err) { TT.toast("Couldn't open it: " + err.message, { err: true }); render(); }
-    };
+    if (pullBtn) pullBtn.onclick = () => { TTA.unlock(); pullBtn.disabled = true; pullBtn.textContent = 'Opening…'; openOne(); };
     const more = $('more'); if (more) more.onclick = () => { showAll = true; render(); };
   }
 
-  if (evs.length) render();
-  TT.events().then(e => { evs = e; render(); }).catch(err => { $('loadErr').textContent = "Couldn't load: " + err.message; $('loadErr').hidden = false; });
+  // Open one queued award, picked at random. It's saved first, so once seen it stays seen on both phones.
+  // The card offers the next one, so a pile can be opened without coming back to this page each time.
+  async function openOne() {
+    if (busy) return;
+    const q = awards.queue;
+    if (!q.length) return render();
+    busy = true;
+    const p = q[Math.floor(Math.random() * q.length)], before = awards.xp;
+    try {
+      await TT.reveal(p.key);
+      awards = TTA.compute(evs, TT.fin());
+      const got = awards.find(a => a.key === p.key && a.revealed) || { id: p.def.id, def: p.def, detail: p.detail, n: 1, at: new Date(), title: p.title, lines: p.lines };
+      const left = awards.queue.length;
+      TTA.reveal({ ...got, folds: p.folds }, { xp: { before, after: awards.xp }, onClose: render,
+        next: left ? { label: `Next · ${left} left`, go: openOne } : null });
+    } catch (err) { TT.toast("Couldn't open it: " + err.message, { err: true }); render(); }
+    busy = false;
+  }
+
+  // The certificate: the rank, said the way a certificate would say it.
+  function certificate(rk, c, done) {
+    const first = evs[0] ? evs[0].at : null;
+    const did = [`have placed <b>${num(c.total || 0)}</b> NG tube${c.total === 1 ? '' : 's'} for ${esc(KID)}`,
+      c.nights ? `<b>${c.nights}</b> of them after ten at night` : '', c.pulls ? `and answered <b>${c.pulls}</b> unscheduled removal${c.pulls === 1 ? '' : 's'} by the patient` : ''].filter(Boolean);
+    const text = `DEPARTMENT OF TAPE · Certificate of Service\n${P1} & ${P2} have placed ${c.total || 0} NG tubes for ${KID}${c.nights ? `, ${c.nights} of them after ten at night` : ''}${c.pulls ? `, and answered ${c.pulls} unscheduled removal${c.pulls === 1 ? '' : 's'} by the patient` : ''}.\n${done ? 'Retired with full honors as' : 'Recognized as'}: ${rk.title} (rank ${rk.n} of ${rk.of}, ${num(rk.xp)} points).\nWitnessed by ${KID}.`;
+    const p = popup(`<span class="seal">✦</span><div class="dept">DEPARTMENT OF TAPE</div><h3>Certificate of Service</h3>
+      <p>This certifies that</p><p class="who">${esc(P1)} &amp; ${esc(P2)}</p>
+      <p>${did.join(', ')}.</p><p style="margin-top:12px">${done ? 'They retire with full honors as' : 'They are hereby recognized as'}</p><p class="as">${esc(rk.title)}</p>
+      <p class="fine">Rank ${rk.n} of ${rk.of} · ${num(rk.xp)} points${first ? ` · on the record since ${esc(TT.shortDate(first))}` : ''}</p>
+      <div class="sig"><span><b>✦</b>${esc(KID)}, her mark</span><span><b>${new Date().toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}</b>Date</span></div>
+      <div class="acts"><button type="button" class="pill-btn" id="certShare">📤 Share</button><button type="button" class="pill-btn" data-close>Close</button></div>`, 'cert');
+    p.querySelector('#certShare').onclick = e => TTA.shareOut(text, e.currentTarget);
+  }
+
+  if (evs.length || TT.fin()) render();
+  TT.events().then(e => { evs = e; if (!document.querySelector('.aw')) render(); }).catch(err => { $('loadErr').textContent = "Couldn't load: " + err.message; $('loadErr').hidden = false; });
+  // time-based awards can arrive while the page is open
+  setInterval(() => { if (!document.hidden && !busy && !document.querySelector('.aw, .peek')) render(); }, 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !busy && !document.querySelector('.aw, .peek')) TT.events().then(e => { evs = e; render(); }).catch(() => {}); });
 })();
 </script>
 </body>

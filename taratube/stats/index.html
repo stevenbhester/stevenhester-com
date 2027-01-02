@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito:wght@400..800&display=swap" rel="stylesheet">
-<!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
-<link rel="stylesheet" href="../tt.css?v=20261211">
+<!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it (and TT.V in tt.js, and version.txt) whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
+<link rel="stylesheet" href="../tt.css?v=20270102">
 <style>
   .wrap { padding-bottom: 60px; }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
@@ -22,11 +22,17 @@
   .tile .d { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-top: 4px; }
   .tile.pink .v { color: var(--blush-deep); }
   .tile.lilac .v { color: var(--lilac-deep); }
-  .tile.wide { grid-column: span 2; }
-  .vs { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 
   h2.sec { font: 600 21px/1.1 var(--display); margin: 22px 4px 10px; display: flex; align-items: center; gap: 8px; }
   h2.sec::before { content: "✦"; color: var(--sun); font-size: 16px; }
+
+  /* What the log says, in sentences */
+  .says { list-style: none; margin: 0; padding: 0; }
+  .says li { display: flex; gap: 12px; align-items: flex-start; padding: 11px 0; border-top: 1px solid var(--line); font-weight: 700; font-size: 15px; line-height: 1.35; }
+  .says li:first-child { border-top: 0; padding-top: 2px; }
+  .says li:last-child { padding-bottom: 2px; }
+  .says .ic { width: 36px; height: 36px; flex: none; border-radius: 12px; display: grid; place-items: center; font-size: 18px; background: var(--surface-2); }
+  .says small { display: block; font-weight: 600; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 
   .records { list-style: none; margin: 0; padding: 0; }
   .records li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -39,42 +45,74 @@
   .records .k small { display: block; font-weight: 600; color: var(--muted); font-size: 12.5px; }
   .records .val { font: 600 19px/1 var(--display); text-align: right; white-space: nowrap; }
 
+  /* Calendar: a filled dot is a new tube, a ring is a re-drop */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .cal-head b { font: 600 18px/1 var(--display); }
+  .cal-head button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--surface-2); font: 600 20px/1 var(--display); color: var(--ink); }
+  .cal-head button:disabled { opacity: .3; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal .wd { text-align: center; font: 800 10.5px/1 var(--body); letter-spacing: .06em; color: var(--muted); padding: 2px 0 6px; }
+  .cal .day { position: relative; aspect-ratio: 1; min-height: 40px; border: 0; padding: 4px 0 0; border-radius: 12px; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--ink); font: 700 13px/1 var(--body); }
+  .cal .day.has { background: var(--surface-2); }
+  .cal .day.today { box-shadow: inset 0 0 0 2px var(--sun); }
+  .cal .day.off { color: var(--muted); opacity: .55; }
+  .cal .day.sel { background: var(--ink); color: var(--bg); }
+  .cal .dots { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; max-width: 34px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .dot.new { background: var(--blush); }
+  .dot.same { box-shadow: inset 0 0 0 2.2px var(--lilac); }
+  .cal .day.sel .dot.same { box-shadow: inset 0 0 0 2.2px var(--bg); } .cal .day.sel .dot.new { background: var(--bg); }
+  .key { display: flex; gap: 16px; align-items: center; margin-top: 10px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .key span { display: inline-flex; align-items: center; gap: 6px; }
+  .read { font-size: 14px; font-weight: 700; color: var(--muted); margin-top: 10px; min-height: 20px; line-height: 1.4; }
+  .read b { color: var(--ink); }
+
   .split { display: flex; height: 40px; border-radius: 14px; overflow: hidden; gap: 2px; margin: 4px 0 8px; }
   .split div { display: flex; align-items: center; justify-content: center; font: 600 15px/1 var(--display); color: var(--on-accent); min-width: 44px; }
   .split .l { background: var(--blush); }
   .split .r { background: var(--lilac); }
   .split-key { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-weight: 700; }
+  .split-note { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--muted); }
 
   .chart { display: flex; align-items: flex-end; gap: 4px; height: 130px; padding-top: 8px; }
-  .chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; cursor: pointer; border-radius: 8px; }
+  .chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; cursor: pointer; border-radius: 8px; min-width: 0; }
   .chart .bar { width: 100%; max-width: 30px; background: var(--blush); border-radius: 6px 6px 2px 2px; min-height: 2px; transition: opacity .15s; }
   .chart.lilac .bar { background: var(--lilac); }
   .chart .bar.zero { background: var(--line); }
-  .chart .col.dim .bar { opacity: .4; }
+  .chart .bar.part { opacity: .55; }
+  .chart .col.dim .bar { opacity: .35; }
   .chart .x { font-size: 10.5px; color: var(--muted); font-weight: 700; white-space: nowrap; height: 13px; }
-  .chart-read { font-size: 14px; font-weight: 700; color: var(--muted); margin-top: 10px; min-height: 20px; }
-  .chart-read b { color: var(--ink); }
-  .base { border-top: 1px solid var(--line); margin-top: -19px; margin-bottom: 19px; }
+
+  .tubes { list-style: none; margin: 0; padding: 0; }
+  .tubes li { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+  .tubes li:first-child { border-top: 0; padding-top: 2px; }
+  .tubes .no { grid-row: span 2; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 600 15px/1 var(--display); background: var(--blush-soft); color: var(--blush-deep); }
+  .tubes .k { font-weight: 800; font-size: 14.5px; }
+  .tubes .v { font: 600 17px/1 var(--display); text-align: right; white-space: nowrap; }
+  .tubes small { grid-column: 2 / -1; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .tubes .life { grid-column: 2 / -1; height: 5px; border-radius: 9px; background: var(--surface-2); overflow: hidden; margin-top: 4px; }
+  .tubes .life i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--peach), var(--blush)); }
+  .more { display: block; margin: 10px auto 0; }
 
   .log-day { font: 700 12px/1 var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 16px 4px 8px; }
   .log { list-style: none; margin: 0; padding: 0; }
   .log li button {
-    width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
-    border: 0; background: var(--surface); border-radius: 16px; padding: 12px 14px; margin-bottom: 8px;
-    border: 1px solid var(--line);
+    width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--ink);
+    background: var(--surface); border-radius: 16px; padding: 12px 14px; margin-bottom: 8px; border: 1px solid var(--line);
   }
   .log .tm { font: 600 18px/1 var(--display); min-width: 78px; }
-  .log .mid { flex: 1; font-size: 14px; font-weight: 700; }
+  .log .mid { flex: 1; font-size: 14px; font-weight: 700; min-width: 0; }
   .log .mid small { display: block; color: var(--muted); font-weight: 600; font-size: 12.5px; margin-top: 2px; }
-  .log .gap { font-size: 12.5px; color: var(--muted); font-weight: 700; text-align: right; }
+  .log .mid .aw { color: var(--lilac-deep); }
+  .log .gap { font-size: 12.5px; color: var(--muted); font-weight: 700; text-align: right; white-space: nowrap; }
   .why { margin-bottom: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; font-weight: 700; font-size: 14.5px; }
   .why-n { color: var(--muted); font-size: 13px; }
   .why-bar { flex-basis: 100%; height: 10px; border-radius: 999px; background: var(--surface-2); margin-top: 6px; overflow: hidden; }
   .why-bar div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--peach), var(--blush)); }
   .why-foot { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: var(--muted); }
   .sheet .seg4 button { font-size: 15px; min-height: 44px; }
-  .export { text-align: center; margin: 22px 0 0; }
-  .export p { margin: 8px 0 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .export { text-align: center; margin: 22px 0 0; display: grid; gap: 8px; justify-items: center; }
+  .export p { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
   .empty { text-align: center; padding: 40px 10px; color: var(--muted); font-weight: 700; }
   .empty .star { width: 48px; height: 48px; color: var(--sun); }
 
@@ -85,7 +123,7 @@
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; background: var(--surface);
     border-radius: 28px 28px 0 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
     max-width: 520px; margin: 0 auto; transform: translateY(105%); transition: transform .25s;
-    box-shadow: 0 -10px 30px rgba(0, 0, 0, .15); visibility: hidden;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, .15); visibility: hidden; max-height: 94dvh; overflow-y: auto;
   }
   .sheet.open { transform: none; visibility: visible; }
   .sheet .grab { width: 44px; height: 5px; border-radius: 9px; background: var(--line); margin: 0 auto 12px; }
@@ -132,147 +170,264 @@
   <div class="actions"><button type="button" class="del" id="delBtn">Delete</button><button class="big-btn" type="submit">Save</button></div>
 </form>
 
-<script src="../tt.js?v=20261211"></script>
+<script src="../tt.js?v=20270102"></script>
+<script src="../tt-awards.js?v=20270102"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   TT.sky();
   $('brandStar').outerHTML = TT.STAR;
-  let evs = TT.cached();
-  const esc = TT.esc;
+  let evs = TT.cached(), calMonth = null, calDay = null, allTubes = false;
+  const esc = TT.esc, DAY = TT.DAY;
   const durHTML = ms => TT.durParts(ms).map(([n, u]) => `${n}<small>${u}</small>`).join('');
+  const D = ms => TT.dur(ms, { short: true });
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+  const avg = a => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
+  const weekOf = d => { const x = TT.dayStart(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+  const PARTS = [['at night', 'between 10pm and 5am', m => m >= 1320 || m < 300], ['in the early morning', 'between 5 and 8am', m => m >= 300 && m < 480],
+    ['during the day', 'between 8am and 5pm', m => m >= 480 && m < 1020], ['in the evening', 'between 5 and 10pm', m => m >= 1020 && m < 1320]];
+  const mins = d => d.getHours() * 60 + d.getMinutes();
+
+  // Everything the page shows beyond TT.stats: how long placements last, by side and over time; tubes; weeks.
+  function more(s, end) {
+    const o = {};
+    // each placement but the last has a length: the time until the next one
+    const stays = evs.slice(0, -1).map((e, i) => ({ ms: evs[i + 1].at - e.at, side: e.side, from: e.at, to: evs[i + 1].at }));
+    o.bySide = ['L', 'R'].map(side => stays.filter(x => x.side === side).map(x => x.ms));
+    const cut = end - 30 * DAY, cut2 = end - 60 * DAY;
+    o.recent = stays.filter(x => x.to >= cut).map(x => x.ms);
+    o.earlier = stays.filter(x => x.to < cut && x.to >= cut2).map(x => x.ms);
+    const pulls = evs.filter(e => e.reasons.includes('pulled'));
+    o.pulls = pulls;
+    o.pullParts = PARTS.map(([name, span, test], k) => ({ name, span, n: pulls.filter(e => test(mins(e.at))).length, hours: [7, 3, 9, 5][k] }));
+    // weeks, Monday to Sunday, from the first entry's week to this one
+    o.weeks = [];
+    if (evs.length) for (let w = weekOf(evs[0].at); w <= end; w = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 7)) {
+      const next = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 7), inWeek = evs.filter(e => e.at >= w && e.at < next);
+      o.weeks.push({ start: w, n: inWeek.length, news: inWeek.filter(e => e.kind === 'new').length, part: next > end });
+    }
+    // tubes: what ended each one
+    o.tubes = s.tubes.map((t, k) => {
+      const first = evs.find(e => +e.at === +t.start), ender = t.open ? null : evs.find(e => e.kind === 'new' && +e.at === +t.end);
+      return { ...t, no: k + 1, side: first ? first.side : '', len: first ? first.length_cm : null, ended: ender ? ender.reasons : [] };
+    });
+    // lengths: each time the measurement changed
+    o.lengths = [];
+    for (const e of evs) if (e.length_cm != null && (!o.lengths.length || o.lengths[o.lengths.length - 1].cm !== e.length_cm)) o.lengths.push({ cm: e.length_cm, at: e.at });
+    const longestNoPull = pulls.slice(1).reduce((b, e, i) => (e.at - pulls[i].at > b.ms ? { ms: e.at - pulls[i].at, from: pulls[i].at, to: e.at } : b), { ms: 0 });
+    o.noPull = pulls.length ? { best: longestNoPull, now: end - pulls[pulls.length - 1].at } : null;
+    o.busiestWeek = o.weeks.reduce((b, w) => (!b || w.n > b.n ? w : b), null);
+    return o;
+  }
 
   function render() {
     if (!evs.length) {
       $('main').innerHTML = `<div class="empty">${TT.STAR}<p>No tube logs yet.<br>Log the first one and the stats show up here.</p><a class="pill-btn" href="../">Log one</a></div>`;
       return;
     }
-    // After Operation Tube-Free the numbers stop at that moment: the last tube ended there.
-    const g = TT.grad();
-    const s = TT.stats(evs, g || new Date());
+    // After the button the numbers stop at that moment: the last NG tube ended there.
+    const g = TT.ngEnd(), free = TT.grad();
+    const end = g || new Date();
+    const s = TT.stats(evs, end), x = more(s, end);
     const now = Date.now();
+    const awards = TTA.compute(evs, TT.fin());
     const trend = s.prev7 ? (s.last7 < s.prev7 ? `down from ${s.prev7}` : s.last7 > s.prev7 ? `up from ${s.prev7}` : 'same as the week before') : (g ? '&nbsp;' : 'this week');
     const lastTube = s.tubes[s.tubes.length - 1];
-    const redrops = lastTube ? `${lastTube.redrops} re-drop${lastTube.redrops === 1 ? '' : 's'}` : '';
+    const redrops = lastTube ? plural(lastTube.redrops, 're-drop') : '';
+    const due = Number(TT.settings().tube_days) || 0;
     let h = `<section class="tiles">` + (g ? `
-      <div class="card tile lilac"><p class="label">Tube-free for</p><div class="v">${durHTML(now - g)}</div>
-        <div class="d">since ${esc(TT.shortDate(g))} ✦ ${esc(TT.OP)}</div></div>
-      <div class="card tile pink"><p class="label">The last tube lasted</p><div class="v">${s.lastNew ? durHTML(s.sinceNew) : '—'}</div>
+      <div class="card tile lilac"><p class="label">${free ? 'Tube-free for' : 'No NG tube for'}</p><div class="v">${durHTML(now - (free || g))}</div>
+        <div class="d">since ${esc(TT.shortDate(free || g))}</div></div>
+      <div class="card tile pink"><p class="label">The last NG tube lasted</p><div class="v">${s.lastNew ? durHTML(s.sinceNew) : '—'}</div>
         <div class="d">${redrops || '&nbsp;'}</div></div>
       <div class="card tile"><p class="label">Drops, final 7 days</p><div class="v">${s.last7}</div><div class="d">${trend}</div></div>` : `
       <div class="card tile lilac"><p class="label">Since last drop</p><div class="v">${durHTML(s.sinceLast)}</div>
-        <div class="d">${s.longestGap ? (s.onRecord ? '✦ new record!' : `record: ${TT.dur(s.longestGap.ms, { short: true })}`) : '&nbsp;'}</div></div>
+        <div class="d">${s.longestGap ? (s.onRecord ? '✦ new record!' : `record: ${D(s.longestGap.ms)}`) : '&nbsp;'}</div></div>
       <div class="card tile pink"><p class="label">This tube's age</p><div class="v">${s.lastNew ? durHTML(s.sinceNew) : '—'}</div>
-        <div class="d">${redrops ? redrops + ' so far' : '&nbsp;'}</div></div>
+        <div class="d">${due && s.lastNew ? (s.sinceNew >= due * DAY ? `due since ${esc(TT.shortDate(new Date(+s.lastNew.at + due * DAY)))}` : `due ${esc(TT.shortDate(new Date(+s.lastNew.at + due * DAY)))}`) + (redrops ? ' · ' + redrops : '') : redrops ? redrops + ' so far' : '&nbsp;'}</div></div>
       <div class="card tile"><p class="label">Drops, last 7 days</p><div class="v">${s.last7}</div><div class="d">${trend}</div></div>`) + `
       <div class="card tile"><p class="label">All time</p><div class="v">${s.total}</div><div class="d">${s.news} new · ${s.sames} same</div></div>
     </section>`;
 
-    // Records
+    // ----- what the log says -----
+    const says = [];
+    const a1 = avg(x.recent), a0 = avg(x.earlier);
+    if (x.recent.length >= 3 && x.earlier.length >= 3) {
+      const r = a1 / a0;
+      says.push(r >= 1.2 ? ['📈', `Tubes are staying in longer lately: ${D(a1)} on average, up from ${D(a0)}.`, 'the last 30 days against the 30 before']
+        : r <= 0.83 ? ['📉', `Tubes have been coming out sooner lately: ${D(a1)} on average, against ${D(a0)} before.`, 'the last 30 days against the 30 before']
+        : ['➖', `Tubes are lasting about as long as before: ${D(a1)} on average.`, 'the last 30 days against the 30 before']);
+    } else if (s.avgGap && s.gaps.length >= 3) says.push(['⏱️', `A placement lasts ${D(s.avgGap)} on average.`, `over ${plural(s.gaps.length, 'stretch', 'stretches')} so far`]);
+    const hot = x.pullParts.filter(p => p.n >= 3).sort((a, b) => b.n / b.hours - a.n / a.hours)[0];
+    if (hot && x.pulls.length >= 6) says.push(['🙈', `${TT.KID} pulls it out most often ${hot.name}.`, `${hot.n} of ${x.pulls.length} pull-outs were ${hot.span}`]);
+    const agedOut = x.tubes.filter(t => !t.open && t.ended.includes('aged')).map(t => t.end - t.start);
+    if (agedOut.length >= 2) says.push(['⏳', `Tubes that aged out were ${D(avg(agedOut))} old on average.`, `${agedOut.length} tubes so far, from ${D(Math.min(...agedOut))} to ${D(Math.max(...agedOut))}`]);
+    if (x.noPull && !g) says.push(['🧤', `${D(x.noPull.now)} since the last pull-out.`, x.noPull.best.ms ? (x.noPull.now > x.noPull.best.ms ? 'the longest yet' : `the longest yet is ${D(x.noPull.best.ms)}`) : '']);
+    const wk = x.weeks.filter(w => !w.part);
+    if (wk.length >= 4) {
+      const last4 = avg(wk.slice(-4).map(w => w.n)), before = wk.slice(-8, -4);
+      const b4 = before.length === 4 ? avg(before.map(w => w.n)) : null;
+      says.push(['🗓️', `${last4.toFixed(1)} drops a week over the last four weeks${b4 == null ? '' : Math.abs(last4 - b4) < 0.4 ? ', the same as the four before' : last4 < b4 ? `, down from ${b4.toFixed(1)}` : `, up from ${b4.toFixed(1)}`}.`, 'whole weeks, Monday to Sunday']);
+    }
+    if (x.lengths.length > 1) { const L = x.lengths[x.lengths.length - 1]; says.push(['📏', `The tube goes in to ${TT.cm(L.cm)} now. It was ${TT.cm(x.lengths[0].cm)} at the start.`, `${TT.cm(L.cm)} since ${TT.shortDate(L.at)}`]); }
+    if (says.length) h += `<h2 class="sec">What the log says</h2><section class="card"><ul class="says">${says.map(([ic, text, sub]) => `<li><span class="ic">${ic}</span><span>${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></li>`).join('')}</ul></section>`;
+
+    // ----- calendar -----
+    const first = new Date(evs[0].at.getFullYear(), evs[0].at.getMonth(), 1), lastM = new Date(end.getFullYear(), end.getMonth(), 1);
+    // opens on the month of the latest entry (early in a month, this month is usually still empty)
+    const latest = evs[evs.length - 1].at;
+    if (!calMonth || calMonth < first || calMonth > lastM) calMonth = new Date(latest.getFullYear(), latest.getMonth(), 1);
+    const byDay = new Map();
+    for (const e of evs) { const k = TT.dayStart(e.at).getTime(); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); }
+    const startCell = new Date(calMonth.getFullYear(), calMonth.getMonth(), 1 - calMonth.getDay());
+    const today = TT.dayStart(new Date()).getTime();
+    let cells = '';
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
+      if (i >= 35 && d.getMonth() !== calMonth.getMonth()) break;
+      const list = byDay.get(d.getTime()) || [], inMonth = d.getMonth() === calMonth.getMonth();
+      cells += `<button type="button" class="day${list.length ? ' has' : ''}${inMonth ? '' : ' off'}${d.getTime() === today ? ' today' : ''}${calDay === d.getTime() ? ' sel' : ''}" data-day="${d.getTime()}"${list.length ? '' : ' tabindex="-1"'}
+        aria-label="${esc(d.toLocaleDateString([], { month: 'long', day: 'numeric' }))}: ${list.length ? plural(list.length, 'tube') : 'none'}">${d.getDate()}<span class="dots">${list.map(e => `<i class="dot ${e.kind}"></i>`).join('')}</span></button>`;
+    }
+    const sel = calDay != null ? byDay.get(calDay) : null;
+    h += `<h2 class="sec">Calendar</h2><section class="card">
+      <div class="cal-head"><button type="button" id="calPrev" aria-label="Earlier month"${calMonth <= first ? ' disabled' : ''}>‹</button><b>${esc(calMonth.toLocaleDateString([], { month: 'long', year: 'numeric' }))}</b><button type="button" id="calNext" aria-label="Later month"${calMonth >= lastM ? ' disabled' : ''}>›</button></div>
+      <div class="cal">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<span class="wd">${d}</span>`).join('')}${cells}</div>
+      <div class="key"><span><i class="dot new"></i>New tube</span><span><i class="dot same"></i>Re-drop</span></div>
+      <div class="read" id="readCal">${sel ? `<b>${esc(new Date(calDay).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }))}</b><br>` + sel.map(e => `${esc(TT.time(e.at))} · ${e.kind === 'new' ? 'new tube' : 're-drop'}, ${TT.sideName(e.side).toLowerCase()}${e.reasons.length ? ' · ' + esc(TT.reasonText(e)) : ''}`).join('<br>') : 'Tap a day with dots'}</div></section>`;
+
+    // ----- week by week -----
+    const weeks = x.weeks.slice(-12), maxW = Math.max(1, ...weeks.map(w => w.n));
+    if (weeks.length >= 2) h += `<h2 class="sec">Week by week</h2><section class="card"><p class="label">Drops per week</p>
+      <div class="chart" data-chart="weeks">${weeks.map((w, i) => `<div class="col" data-i="${i}"><div class="bar${w.n ? '' : ' zero'}${w.part ? ' part' : ''}" style="height:${w.n / maxW * 100}%"></div><span class="x">${weeks.length <= 7 || i % 2 === (weeks.length - 1) % 2 ? esc(TT.shortDate(w.start)) : ''}</span></div>`).join('')}</div>
+      <div class="read" id="readWeeks">${g ? 'Tap a week' : 'Tap a week. The last bar is this week so far.'}</div></section>`;
+
+    // ----- records -----
     const rec = [];
-    const span = g => `${TT.shortDate(g.from)} → ${TT.shortDate(g.to)}`;
-    if (s.longestGap) rec.push(['🏆', 'sun', 'Longest stretch, no drops', span(s.longestGap), TT.dur(s.longestGap.ms, { short: true })]);
-    if (s.avgGap) rec.push(['⏱️', 'lilac', 'Average time between drops', `over ${s.gaps.length} gaps`, TT.dur(s.avgGap, { short: true })]);
-    if (s.longestTube && s.news) rec.push(['💖', 'pink', 'Longest-lasting tube', `from ${TT.shortDate(s.longestTube.start)}${s.longestTube.open ? (g ? ', the last one' : ', still going') : ''}`, TT.dur(s.longestTube.end - s.longestTube.start, { short: true })]);
-    if (s.avgTubeLife) rec.push(['✨', 'pink', 'Average tube lifespan', `${s.tubes.filter(t => !t.open).length} finished tubes`, TT.dur(s.avgTubeLife, { short: true })]);
+    const span = gp => `${TT.shortDate(gp.from)} → ${TT.shortDate(gp.to)}`;
+    if (s.longestGap) rec.push(['🏆', 'sun', 'Longest stretch, no drops', span(s.longestGap), D(s.longestGap.ms)]);
+    if (x.noPull && x.noPull.best.ms) rec.push(['🧤', 'sun', 'Longest stretch, no pull-outs', span(x.noPull.best), D(x.noPull.best.ms)]);
+    if (s.avgGap) rec.push(['⏱️', 'lilac', 'Average time between drops', `over ${s.gaps.length} gaps`, D(s.avgGap)]);
+    if (s.longestTube && s.news) rec.push(['💖', 'pink', 'Longest-lasting tube', `from ${TT.shortDate(s.longestTube.start)}${s.longestTube.open ? (g ? ', the last one' : ', still going') : ''}`, D(s.longestTube.end - s.longestTube.start)]);
+    if (s.avgTubeLife) rec.push(['✨', 'pink', 'Average tube lifespan', `${s.tubes.filter(t => !t.open).length} finished tubes`, D(s.avgTubeLife)]);
     if (s.avgRedrops != null) rec.push(['🔁', 'lilac', 'Re-drops per tube', 'on average', s.avgRedrops.toFixed(1)]);
     if (s.mostRedrops && s.mostRedrops.redrops) rec.push(['🌀', 'lilac', 'Most re-drops on one tube', `from ${TT.shortDate(s.mostRedrops.start)}`, s.mostRedrops.redrops]);
     if (s.bestCleanDays) rec.push(['🌙', 'sun', 'Most days in a row with no drop', s.cleanDays && !g ? `current run: ${s.cleanDays}` : 'counts whole calendar days', `${s.bestCleanDays}d`]);
     if (s.busiestDay && s.busiestDay.n > 1) rec.push(['😮‍💨', '', 'Busiest day', s.busiestDay.day.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }), `${s.busiestDay.n} drops`]);
-    if (s.shortestGap) rec.push(['⚡', '', 'Quickest re-drop', span(s.shortestGap), TT.dur(s.shortestGap.ms, { short: true })]);
-    if (s.avgLength != null) rec.push(['📏', '', 'Average length inserted', `range ${TT.cm(s.lengthRange[0])}–${TT.cm(s.lengthRange[1])}`, TT.cm(Math.round(s.avgLength * 10) / 10)]);
+    if (x.busiestWeek && x.busiestWeek.n > 2) rec.push(['🧺', '', 'Busiest week', `week of ${TT.shortDate(x.busiestWeek.start)}`, `${x.busiestWeek.n} drops`]);
+    if (s.shortestGap) rec.push(['⚡', '', 'Quickest re-drop', span(s.shortestGap), D(s.shortestGap.ms)]);
+    if (x.lengths.length) rec.push(['📏', '', 'Length inserted', x.lengths.length > 1 ? x.lengths.map(l => TT.cm(l.cm)).join(' → ') : `since ${TT.shortDate(x.lengths[0].at)}`, TT.cm(x.lengths[x.lengths.length - 1].cm)]);
     if (rec.length) h += `<h2 class="sec">Records</h2><section class="card"><ul class="records">${rec.map(([ic, tone, k, sub, v]) =>
       `<li><span class="ic ${tone}">${ic}</span><span class="k">${esc(k)}<small>${esc(sub)}</small></span><span class="val">${esc(String(v))}</span></li>`).join('')}</ul></section>`;
 
-    // Side split
-    const lp = Math.round(s.L / s.total * 100);
-    h += `<h2 class="sec">Sides</h2><section class="card">
-      <div class="split" role="img" aria-label="Left ${s.L}, right ${s.R}">${s.L ? `<div class="l" style="flex:${s.L}">L</div>` : ''}${s.R ? `<div class="r" style="flex:${s.R}">R</div>` : ''}</div>
-      <div class="split-key"><span>Left · ${s.L} (${lp}%)</span><span>Right · ${s.R} (${100 - lp}%)</span></div></section>`;
-
-    // Why: reasons, most common first
-    const why = Object.keys(TT.REASONS).map(k => [k, evs.filter(e => e.reasons.includes(k)).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+    // ----- why: reasons, most common first -----
+    const why = Object.keys(TT.REASONS).map(k => [k, evs.filter(e => e.reasons.includes(k)).length]).filter(y => y[1]).sort((a, b) => b[1] - a[1]);
     const tagged = evs.filter(e => e.reasons.length).length;     // an entry with two reasons counts under both
     if (tagged) {
-      const pulls = evs.filter(e => e.reasons.includes('pulled'));
-      const pull7 = pulls.filter(e => now - e.at < 7 * TT.DAY).length;
+      const pull7 = x.pulls.filter(e => end - e.at < 7 * DAY).length;
       h += `<h2 class="sec">Why</h2><section class="card">` + why.map(([k, n]) => `<div class="why"><span class="why-k">${TT.REASONS[k][0]} ${esc(TT.reasonName(k))}</span><span class="why-n">${n} · ${Math.round(n / tagged * 100)}%</span>
         <div class="why-bar"><div style="width:${n / why[0][1] * 100}%"></div></div></div>`).join('') +
-        (pulls.length && !g ? `<p class="why-foot">Tara pulled it out ${pull7} time${pull7 === 1 ? '' : 's'} in the last 7 days${pulls.length ? ` · last time ${esc(TT.dayName(pulls[pulls.length - 1].at).toLowerCase())}` : ''}</p>` : '') +
+        (x.pulls.length && !g ? `<p class="why-foot">${esc(TT.KID)} pulled it out ${plural(pull7, 'time')} in the last 7 days · last time ${esc(TT.dayName(x.pulls[x.pulls.length - 1].at).replace(/^(Today|Yesterday|\w+day)$/, w => w.toLowerCase()))}</p>` : '') +
         (tagged < evs.length ? `<p class="why-foot">${evs.length - tagged} older entr${evs.length - tagged === 1 ? 'y has' : 'ies have'} no reason. Tap one below to add it.</p>` : '') + '</section>';
     }
 
-    // Drops per day, last 14 days
-    const days = [];
-    const today = TT.dayStart(new Date());
-    for (let i = 13; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); days.push({ d, n: s.byDay.get(d.getTime()) || 0 }); }
-    const maxD = Math.max(1, ...days.map(x => x.n));
-    h += `<h2 class="sec">Last two weeks</h2><section class="card"><p class="label">Drops per day</p>
-      <div class="chart" data-chart="days">${days.map((x, i) => `<div class="col" data-i="${i}"><div class="bar${x.n ? '' : ' zero'}" style="height:${x.n / maxD * 100}%"></div><span class="x">${i % 2 === 1 ? '' : x.d.toLocaleDateString([], { weekday: 'narrow' })}</span></div>`).join('')}</div>
-      <div class="chart-read" id="readDays">Tap a day</div></section>`;
-
-    // Time of day
+    // ----- time of day -----
     const buckets = ['12–3a', '3–6a', '6–9a', '9a–12', '12–3p', '3–6p', '6–9p', '9p–12'];
     const maxH = Math.max(1, ...s.hours);
     const top = s.hours.indexOf(Math.max(...s.hours));
     h += `<h2 class="sec">Time of day</h2><section class="card"><p class="label">All drops by hour</p>
       <div class="chart lilac" data-chart="hours">${s.hours.map((n, i) => `<div class="col" data-i="${i}"><div class="bar${n ? '' : ' zero'}" style="height:${n / maxH * 100}%"></div><span class="x">${buckets[i].replace('–', '-')}</span></div>`).join('')}</div>
-      <div class="chart-read" id="readHours">Most drops happen <b>${buckets[top]}</b></div></section>`;
+      <div class="read" id="readHours">Most drops happen <b>${buckets[top]}</b></div></section>`;
 
-    // Full log
+    // ----- sides -----
+    const lp = Math.round(s.L / s.total * 100), [sl, sr] = x.bySide;
+    h += `<h2 class="sec">Sides</h2><section class="card">
+      <div class="split" role="img" aria-label="Left ${s.L}, right ${s.R}">${s.L ? `<div class="l" style="flex:${s.L}">L</div>` : ''}${s.R ? `<div class="r" style="flex:${s.R}">R</div>` : ''}</div>
+      <div class="split-key"><span>Left · ${s.L} (${lp}%)</span><span>Right · ${s.R} (${100 - lp}%)</span></div>
+      ${sl.length >= 3 && sr.length >= 3 ? `<p class="split-note">A placement stays in ${D(avg(sl))} on the left and ${D(avg(sr))} on the right, on average.</p>` : ''}</section>`;
+
+    // ----- every tube -----
+    if (x.tubes.length) {
+      const longest = Math.max(...x.tubes.map(t => t.end - t.start)), list = [...x.tubes].reverse(), show = allTubes ? list : list.slice(0, 5);
+      const ended = t => (t.open ? (g ? 'the last one' : 'still in') : t.ended.includes('aged') ? (t.ended.includes('pulled') ? 'pulled out when it was due' : 'aged out') : t.ended.includes('pulled') ? 'pulled out' : t.ended.includes('tape') ? 'replaced at a tape change' : 'replaced');
+      h += `<h2 class="sec">Every tube</h2><section class="card"><ul class="tubes">${show.map(t => `<li><span class="no">${t.no}</span>
+        <span class="k">${esc(TT.shortDate(t.start))}${t.open ? '' : ' → ' + esc(TT.shortDate(t.end))}</span><span class="v">${esc(D(t.end - t.start))}</span>
+        <small>${[t.side ? TT.sideName(t.side).toLowerCase() + ' side' : '', t.len != null ? TT.cm(t.len) : '', plural(t.redrops, 're-drop'), ended(t)].filter(Boolean).join(' · ')}</small>
+        <div class="life"><i style="width:${Math.max(2, (t.end - t.start) / longest * 100).toFixed(1)}%"></i></div></li>`).join('')}</ul>
+        ${!allTubes && list.length > 5 ? `<button type="button" class="pill-btn more" id="moreTubes">Show all ${list.length}</button>` : ''}</section>`;
+    }
+
+    // ----- every entry -----
     h += `<h2 class="sec">Every entry</h2>`;
     let day = null;
     const list = [...evs].reverse();
     list.forEach((e, i) => {
       const dn = TT.dayName(e.at);
       if (dn !== day) { if (day) h += '</ul>'; h += `<p class="log-day">${esc(dn)}</p><ul class="log">`; day = dn; }
-      const prev = list[i + 1];
+      const prev = list[i + 1], aw = TTA.forEvent(awards, e.id);
       h += `<li><button type="button" data-id="${e.id}">
         <span class="tm">${esc(TT.time(e.at))}</span>
         <span class="mid"><span class="kind-pill ${e.kind}">${e.kind === 'new' ? 'New tube' : 'Same tube'}</span> ${TT.sideName(e.side)}
-          <small>${[esc(TT.reasonText(e)), e.length_cm != null ? TT.cm(e.length_cm) : '', e.note ? esc(e.note) : ''].filter(Boolean).join(' · ') || '&nbsp;'}</small></span>
-        <span class="gap">${prev ? `+${TT.dur(e.at - prev.at, { short: true })}` : 'first'}</span></button></li>`;
+          <small>${[esc(TT.reasonText(e)), e.length_cm != null ? TT.cm(e.length_cm) : '', e.note ? esc(e.note) : ''].filter(Boolean).join(' · ') || '&nbsp;'}</small>
+          ${aw ? `<small class="aw">${aw.def.icon} ${esc(TTA.nameOf(aw))}</small>` : ''}</span>
+        <span class="gap">${prev ? `+${D(e.at - prev.at)}` : 'first'}</span></button></li>`;
     });
     h += '</ul>';
-    h += `<div class="export"><button type="button" class="pill-btn" id="copyLog">📋 Copy the whole log</button><p>Every entry as plain text, to paste into a message or an email.</p></div>`;
+    h += `<div class="export"><button type="button" class="pill-btn" id="copySum">🩺 Copy a summary for the care team</button>
+      <button type="button" class="pill-btn" id="copyLog">📋 Copy the whole log</button><p>Plain text, to paste into a message or an email.</p></div>`;
     $('main').innerHTML = h;
-    $('copyLog').onclick = async e => {
-      const b = e.currentTarget, ok = await copyText(logText());
+
+    const copyBtn = (id, make) => { $(id).onclick = async ev => {
+      const b = ev.currentTarget, label = b.textContent, ok = await TTA.copy(make());
       b.textContent = ok ? '✓ Copied. Paste it anywhere.' : "Couldn't copy on this phone";
-      setTimeout(() => { b.textContent = '📋 Copy the whole log'; }, 2600);
-    };
+      setTimeout(() => { b.textContent = label; }, 2600);
+    }; };
+    copyBtn('copyLog', logText); copyBtn('copySum', () => summaryText(s, x, end));
 
     const read = (chart, el, fmt) => {
-      const cols = [...document.querySelectorAll(`[data-chart="${chart}"] .col`)];
+      const box = document.querySelector(`[data-chart="${chart}"]`);
+      if (!box) return;
+      const cols = [...box.querySelectorAll('.col')];
       const pick = i => { cols.forEach((c, j) => c.classList.toggle('dim', j !== i)); $(el).innerHTML = fmt(i); };
       cols.forEach((c, i) => { c.onclick = () => pick(i); c.onmouseenter = () => pick(i); });
-      document.querySelector(`[data-chart="${chart}"]`).onmouseleave = () => cols.forEach(c => c.classList.remove('dim'));
+      box.onmouseleave = () => cols.forEach(c => c.classList.remove('dim'));
     };
-    read('days', 'readDays', i => `<b>${esc(days[i].d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))}</b>: ${days[i].n} drop${days[i].n === 1 ? '' : 's'}`);
-    read('hours', 'readHours', i => `<b>${buckets[i]}</b>: ${s.hours[i]} drop${s.hours[i] === 1 ? '' : 's'} (${Math.round(s.hours[i] / s.total * 100)}%)`);
+    read('weeks', 'readWeeks', i => `<b>Week of ${esc(TT.shortDate(weeks[i].start))}</b>: ${plural(weeks[i].n, 'drop')}${weeks[i].n ? ` (${weeks[i].news} new, ${weeks[i].n - weeks[i].news} re-dropped)` : ''}${weeks[i].part ? ', so far' : ''}`);
+    read('hours', 'readHours', i => `<b>${buckets[i]}</b>: ${plural(s.hours[i], 'drop')} (${Math.round(s.hours[i] / s.total * 100)}%)`);
+    document.querySelectorAll('.cal .day.has').forEach(b => b.onclick = () => { calDay = Number(b.dataset.day); keepScroll(render); });
+    const nav = n => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + n, 1); calDay = null; keepScroll(render); };
+    $('calPrev').onclick = () => nav(-1); $('calNext').onclick = () => nav(1);
+    const mt = $('moreTubes'); if (mt) mt.onclick = () => { allTubes = true; keepScroll(render); };
     document.querySelectorAll('.log button').forEach(b => b.onclick = () => openSheet(evs.find(e => e.id === Number(b.dataset.id))));
   }
+  // re-drawing the page shouldn't move it under the reader's thumb
+  function keepScroll(fn) { const y = window.scrollY; fn(); window.scrollTo(0, y); }
 
-  // ----- the whole log as text -----
+  // ----- the log as text -----
+  const stamp = d => TT.toInput(d).replace('T', ' ');
   function logText() {
-    const stamp = d => TT.toInput(d).replace('T', ' ');
     const zone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })();
-    const shown = TT.revealed(), keys = Object.keys(shown), g = TT.grad();
+    const shown = TT.revealed(), keys = Object.keys(shown), g = TT.grad(), gt = TT.gtube();
     return [`TaraTube log · ${evs.length} entries · copied ${stamp(new Date())}${zone ? ` (${zone})` : ''}`,
       'id | when | tube | side | why | cm | note',
       ...evs.map(e => [e.id, stamp(e.at), e.kind, e.side, e.reason || '-', e.length_cm ?? '-', e.note || ''].join(' | ')),
       'opened from the queue: ' + (keys.length ? keys.map(k => `${k}=${stamp(new Date(shown[k]))}`).join(', ') : 'none'),
-      g ? 'tube-free since: ' + stamp(g) : ''].filter(Boolean).join('\n');
+      gt ? 'g-tube since: ' + stamp(gt) : '', g ? 'tube-free since: ' + stamp(g) : ''].filter(Boolean).join('\n');
   }
-  async function copyText(text) {
-    try { await navigator.clipboard.writeText(text); return true; } catch {}
-    const t = document.createElement('textarea');
-    t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-    document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch {}
-    t.remove();
-    return ok;
+  // The last 30 days the way a nurse or doctor would ask for them.
+  function summaryText(s, x, end) {
+    const from = new Date(end - 30 * DAY), m = evs.filter(e => e.at >= from);
+    const n = k => m.filter(e => e.reasons.includes(k)).length;
+    const stays = evs.slice(0, -1).map((e, i) => ({ ms: evs[i + 1].at - e.at, to: evs[i + 1].at })).filter(y => y.to >= from).map(y => y.ms);
+    const news = m.filter(e => e.kind === 'new').length, cur = s.lastNew, curLen = [...evs].reverse().find(e => e.length_cm != null);
+    return [`${TT.KID}: NG tube log, ${TT.shortDate(from)} to ${TT.shortDate(end)}`,
+      `Tube placements in these 30 days: ${m.length} (${plural(news, 'new tube')}, ${plural(m.length - news, 're-insertion')} of the same tube)`,
+      `Reasons: pulled out by ${TT.KID} ${n('pulled')} · tape change ${n('tape')} · tube aged out ${n('aged')} · other ${n('other')}`,
+      stays.length ? `Time between placements: ${D(avg(stays))} on average, longest ${D(Math.max(...stays))}` : '',
+      cur && !TT.ngEnd() ? `Current tube: placed ${TT.shortDate(cur.at)} (${D(end - cur.at)} ago), ${TT.sideName(s.last.side).toLowerCase()} nostril${curLen ? `, inserted to ${TT.cm(curLen.length_cm)}` : ''}, ${plural(s.tubes[s.tubes.length - 1].redrops, 're-insertion')} so far` : '',
+      x.pulls.length ? `Pull-outs in the last 7 days: ${x.pulls.filter(e => end - e.at < 7 * DAY).length}` : '',
+      `Since the first entry (${TT.shortDate(evs[0].at)}): ${plural(s.total, 'placement')} in ${plural(Math.max(1, Math.round((end - evs[0].at) / DAY)), 'day')}`,
+      "From the family's own log; times are when each placement was logged."].filter(Boolean).join('\n');
   }
 
   // ----- edit sheet -----
@@ -283,7 +438,7 @@
   }
   sheet.querySelectorAll('.seg2 button').forEach(b => b.onclick = () => {
     const f = b.parentNode.dataset.field, v = b.dataset.v;
-    if (Array.isArray(pick[f])) pick[f] = pick[f].includes(v) ? pick[f].filter(x => x !== v) : [...pick[f], v];    // reasons: several can be on
+    if (Array.isArray(pick[f])) pick[f] = pick[f].includes(v) ? pick[f].filter(y => y !== v) : [...pick[f], v];    // reasons: several can be on
     else pick[f] = v;
     seg();
   });
@@ -301,22 +456,23 @@
     try {
       const { event } = await TT.api('/events/' + editing.id, { method: 'PATCH', body });
       evs = evs.map(e => (e.id === event.id ? TT.parse(event) : e)).sort((a, b) => a.at - b.at || a.id - b.id);
-      TT.remember(evs); closeSheet(); render(); TT.toast('Saved ✦');
+      TT.remember(evs); closeSheet(); keepScroll(render); TT.toast('Saved ✦');
     } catch (err) { TT.toast(err.message, { err: true }); }
   };
   $('delBtn').onclick = async () => {
     if (!editing || !confirm(`Delete the ${TT.kindName(editing.kind).toLowerCase()} entry from ${TT.when(editing.at)}?`)) return;
     try {
       await TT.api('/events/' + editing.id, { method: 'DELETE' });
-      evs = evs.filter(e => e.id !== editing.id); TT.remember(evs); closeSheet(); render(); TT.toast('Deleted');
+      evs = evs.filter(e => e.id !== editing.id); TT.remember(evs); closeSheet(); keepScroll(render); TT.toast('Deleted');
     } catch (err) { TT.toast(err.message, { err: true }); }
   };
 
   TT.menu({ base: '../', here: 'stats' });
-  if (TT.grad()) $('homeBtn').innerHTML = 'Home';
+  if (TT.ngEnd()) $('homeBtn').innerHTML = 'Home';
   if (evs.length) render();
-  TT.events().then(e => { evs = e; render(); }).catch(err => { $('loadErr').textContent = "Couldn't load: " + err.message; $('loadErr').hidden = false; });
-  setInterval(() => { if (!editing && evs.length) render(); }, 60e3);
+  TT.events().then(e => { evs = e; keepScroll(render); }).catch(err => { $('loadErr').textContent = "Couldn't load: " + err.message; $('loadErr').hidden = false; });
+  setInterval(() => { if (!editing && evs.length && !document.hidden) keepScroll(render); }, 60e3);
+  document.addEventListener('tt:settings', () => keepScroll(render));
 })();
 </script>
 </body>

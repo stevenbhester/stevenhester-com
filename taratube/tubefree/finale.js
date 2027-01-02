@@ -1,8 +1,12 @@
-// Operation Tube-Free: the button for the day Tara is done with tubes for good.
+// Operation Tube-Free: the button for the day the tubes are done.
+//
+// It has two endings. "free": no more tubes at all. "gtube": no more NG tube, because a G-tube takes over;
+// that one closes the NG log and leaves the button sealed again for the day there is no tube at all.
 //
 // The ceremony: unlock it (for real, or as a rehearsal that saves nothing), swipe the glass up, then
 // hold the star until the ring fills. Then the show: the boom, every trophy and sticker still locked,
-// the final trophy, and end credits written from the real log.
+// the trophy for that ending, and end credits written from the real log. The words are about Tara, Erin
+// and Steven and what they did; none of them are about this site.
 //
 // Nothing here loads a sound or picture file. The audio is synthesized and the sky, fireworks and
 // confetti are drawn on one canvas, so it works the moment the page has loaded, signal or not.
@@ -22,10 +26,28 @@
   const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch {} };
   const PAL = ['#ff7aa2', '#ffd166', '#9a7cf0', '#5fd3b0', '#6fa8ff', '#ffb38a', '#ffffff'];
   const STAR = TT.STAR.replace('class="star"', 'class="star-svg"');
+  const both = `${P1} & ${P2}`;
+  // What each ending says on its fixed screens. (The credits are further down, in creditsHTML.)
+  const SAY = {
+    free: {
+      title: ['No', 'more', 'tubes!'], titleSub: `${KID} is officially tube-free.`, trophyLbl: '✦ THE FINAL TROPHY ✦',
+      end: ['of the tubes.', 'The beginning of everything else.'],
+      h1: `${esc(KID)} is <span class="gold-text">tube-free</span>`, lbl: 'and has been for', again: 'Need a tube again?',
+    },
+    gtube: {
+      title: ['No', 'more', 'NG tube!'], titleSub: `Nothing on ${KID}'s face but her face.`, trophyLbl: '✦ FOR EVERY NG TUBE ✦',
+      end: ['of the NG tube.', 'On to the next chapter.'],
+      h1: 'No more <span class="gold-text">NG tube</span>', lbl: `${KID}'s face has been tube-free for`, again: 'Need an NG tube again?',
+    },
+  };
+  // Where things stand: both endings' moments, and which one the "done" page is about.
+  const nowFree = () => TT.grad(), nowG = () => TT.gtube();
+  const standing = () => (nowFree() ? 'free' : nowG() ? 'gtube' : null);
 
   // ================================================================ sound
   const AU = (() => {
     let ctx = null, master, sfx, mus, echo, nbuf, on = true;
+    const BPM = 84;                                          // the credits tune; the echo keeps time with it
     const hz = m => 440 * Math.pow(2, (m - 69) / 12);        // MIDI note number to pitch
 
     // given: a ready-made context (the tests render sound offline). Otherwise one is made here.
@@ -44,7 +66,7 @@
       mus = ctx.createGain(); mus.gain.value = 1.35; mus.connect(master);
       // an echo in time with the music, for sparkle
       const d = ctx.createDelay(1), fb = ctx.createGain(), lp = ctx.createBiquadFilter(), wet = ctx.createGain();
-      d.delayTime.value = 60 / 92 / 2; fb.gain.value = 0.33; lp.type = 'lowpass'; lp.frequency.value = 3600; wet.gain.value = 0.28;
+      d.delayTime.value = 60 / BPM / 2; fb.gain.value = 0.33; lp.type = 'lowpass'; lp.frequency.value = 3600; wet.gain.value = 0.28;
       echo = ctx.createGain(); echo.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(master);
       const len = Math.floor(ctx.sampleRate * 2);
       nbuf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -213,7 +235,7 @@
     //   T-A-R-A = F A D A      E-R-I-N = E D B G      S-T-E-V-E-N = E F E A E G
     // and then it walks home, F E D C. (If the names in tt.js ever change, this tune will not.)
     const music = (() => {
-      const BEAT = 60 / 92, BAR = BEAT * 4;
+      const BEAT = 60 / BPM, BAR = BEAT * 4;
       // chord: [bass, three upper notes]
       const CH = { F: [41, 65, 69, 72], Dm: [38, 62, 65, 69], C: [36, 64, 67, 72], G: [43, 62, 67, 71], Am: [45, 64, 69, 72], CG: [43, 64, 67, 72], G7: [43, 62, 65, 71] };
       // melody: [beat, note, length in beats]
@@ -492,6 +514,36 @@
     };
   })();
 
+  // ================================================================ a photo of her
+  // Kept on this phone only (never sent anywhere). It goes in the credits, on the counter page and on the keepsake.
+  const photo = () => TT.store.get('tt.photo');
+  const photoTag = cls => `<img class="${cls}" alt="" src="${photo()}">`;
+  async function usePhoto(file) {
+    const url = URL.createObjectURL(file), img = new Image();
+    try {
+      img.src = url; await img.decode();
+      // a square from the middle, small enough to keep
+      const side = Math.min(img.naturalWidth, img.naturalHeight), N = Math.min(720, side), cv = document.createElement('canvas');
+      cv.width = cv.height = N;
+      cv.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, N, N);
+      const data = cv.toDataURL('image/jpeg', 0.85);
+      TT.store.set('tt.photo', data);
+      if (photo() !== data) throw new Error('no room');
+      TT.toast('Photo added. It stays on this phone.', { ms: 3500 });
+    } catch { TT.toast("Couldn't use that photo. Try another one.", { err: true }); }
+    URL.revokeObjectURL(url);
+    paintPhoto();
+  }
+  function paintPhoto() {
+    const has = !!photo(), b = $('photoBtn');
+    b.classList.toggle('has', has); b.textContent = has ? '' : '📷'; b.style.backgroundImage = has ? `url(${photo()})` : '';
+    b.setAttribute('aria-label', has ? `Photo of ${KID}: change or remove` : `Add a photo of ${KID}`);
+    $('photoPrev').innerHTML = has ? photoTag('') : STAR;
+    $('photoDel').hidden = !has; $('photoPick').firstChild.textContent = has ? 'Choose a different photo' : 'Choose a photo';
+    $('photoLink').hidden = has;
+    if (mode === 'done') $('doneMedal').innerHTML = has ? photoTag('') : standing() === 'gtube' ? `<span>${TTA.NGFREE.icon}</span>` : STAR;
+  }
+
   // ================================================================ the page
   const stage = $('stage'), box = $('console'), glass = $('glass'), btn = $('btn'), ring = $('ring'), halo = $('ringHalo');
   const RING = 2 * Math.PI * 46, OPEN = 98;
@@ -501,17 +553,14 @@
   {
     const [first, ...rest] = OP.split(' ');
     $('opTitle').innerHTML = `${esc(first)}<br> <b>${esc(rest.join(' '))}</b>`;
-    $('opSub').textContent = `For the day ${KID} is done with tubes. Forever.`;
-    $('goRealSub').textContent = `${KID} is done with tubes for good`;
-    $('titleSub').textContent = `${KID} is officially tube-free.`;
-    $('ultName').textContent = TTA.ULT.name;
-    $('doneKicker').textContent = `✦ ${OP} ✦`;
-    $('doneLbl').textContent = `${KID} has been tube-free for`;
-    $('againBody').textContent = `This puts TaraTube back into logging mode. Nothing is lost: the whole log stays, and so does every trophy you earned along the way. What ${OP} unlocked goes back under the glass, and the button will be right here for next time.`;
+    $('opKicker').textContent = `✦ For ${KID}, ${P1} & ${P2} ✦`;
+    $('whichFreeSub').textContent = `${KID} eats without one. Done for good.`;
+    $('whichGSub').textContent = 'A G-tube takes over. Nothing on her face any more.';
   }
 
   let mode = 'boot';       // locked | safe | armed | show | end | done
   let real = false;        // false: a rehearsal, nothing is saved
+  let mission = 'free';    // which ending this press is: free (no more tubes) or gtube (no more NG tube)
   let evs = TT.cached();
   let ang = 0, drag = null, p = 0, holding = false, raf = 0, lastT = 0, nextBeat = 0, lineIx = -1, recapLines = [], lastGlow = 0;
   const fingers = new Set();
@@ -549,14 +598,22 @@
   }
 
   // ---- step 0: unlock, for real or as a rehearsal ----
-  function unlock(isReal) {
+  function unlock(isReal, which) {
     AU.wake();
     real = isReal;
+    if (which) mission = which;
     AU.play('unlock', isReal); buzz(20);
     setMode('safe');
     hint();
   }
-  $('goReal').onclick = () => unlock(true);
+  // "Today's the day" asks which day. Once the NG tube has gone there is only one day left to choose.
+  const which = $('whichSheet'), whichBg = $('whichBg');
+  const openWhich = () => { which.classList.add('open'); whichBg.classList.add('open'); which.setAttribute('aria-hidden', 'false'); };
+  const closeWhich = () => { which.classList.remove('open'); whichBg.classList.remove('open'); which.setAttribute('aria-hidden', 'true'); };
+  $('goReal').onclick = () => { AU.wake(); if (nowG()) unlock(true, 'free'); else { AU.play('tap'); openWhich(); } };
+  $('whichFree').onclick = () => { closeWhich(); unlock(true, 'free'); };
+  $('whichG').onclick = () => { closeWhich(); unlock(true, 'gtube'); };
+  $('whichNo').onclick = whichBg.onclick = closeWhich;
   $('goReh').onclick = () => unlock(false);
   $('lidLink').onclick = () => { if (mode === 'armed') closeGlass(true); else if (mode === 'safe') { AU.play('rattle'); setMode('locked'); } };
   function sealedNudge() {
@@ -625,7 +682,7 @@
     holding = true;
     btn.classList.add('down'); stage.classList.add('holding', 'charged');
     place();
-    recapLines = recap(summary(new Date()));
+    recapLines = recap(summary(new Date(), real ? mission : standing() === 'gtube' ? 'free' : mission));
     nextBeat = 0;
     if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(tick); }
   }
@@ -684,30 +741,37 @@
     holding = false; fingers.clear(); btn.classList.remove('down');
     AU.riserStop();
     const at = new Date();
-    if (real) save(at);
-    runShow({ at, kind: real ? 'real' : 'rehearsal' });
+    if (real) save(at, mission);
+    runShow({ at, kind: real ? 'real' : 'rehearsal', mission });
   }
 
   // Saving the real thing. It is kept on this phone first, so no signal can't lose the moment;
   // TT.graduate sends it, and this keeps trying while the page is open (other pages retry on load too).
   let saveTimer = 0;
-  function save(at) {
+  function save(at, m) {
+    const kind = m === 'gtube' ? 'gtube' : 'grad';
     clearTimeout(saveTimer);
-    TT.graduate(at).then(() => note(), () => {
+    TT.mark(kind, at).then(() => note(), () => {
       note();
-      saveTimer = setTimeout(() => { const g = TT.grad(); if (g && !TT.gradSaved()) save(g); }, 12000);
+      saveTimer = setTimeout(() => { const g = TT.moment(kind); if (g && !TT.momentSaved(kind)) save(g, m); }, 12000);
     });
   }
 
   // ---- what the log says, for the words on screen ----
-  function summary(at) {
-    const s = TT.stats(evs, at);
+  // m: the ending. For "no more tubes" after a G-tube, the NG numbers stop where the NG tube did.
+  function summary(at, m) {
+    const gt = nowG(), afterG = m === 'free' && gt && gt < at;
+    const ngAt = afterG ? gt : at;
+    const s = TT.stats(evs, ngAt);
     const by = k => evs.filter(e => String(e.reason || '').split(',').includes(k)).length;
-    const nights = evs.filter(e => { const m = e.at.getHours() * 60 + e.at.getMinutes(); return m >= 1320 || m < 300; }).length;
+    const nights = evs.filter(e => { const mm = e.at.getHours() * 60 + e.at.getMinutes(); return mm >= 1320 || mm < 300; }).length;
     return {
       total: s.total, news: s.news, sames: s.sames, nights, pulls: by('pulled'), tapes: by('tape'),
-      days: evs.length ? Math.max(1, Math.ceil((at - evs[0].at) / TT.DAY)) : 0,
-      longest: s.longestGap ? s.longestGap.ms : 0,
+      days: evs.length ? Math.max(1, Math.ceil((ngAt - evs[0].at) / TT.DAY)) : 0,
+      longest: s.longestGap ? s.longestGap.ms : 0, stretch: s.longestGap,
+      first: evs.length ? evs[0].at : null, last: evs.length ? evs[evs.length - 1].at : null,
+      busiest: s.busiestDay && s.busiestDay.n > 1 ? s.busiestDay : null,
+      gAt: afterG ? gt : null, gdays: afterG ? Math.max(1, Math.round((at - gt) / TT.DAY)) : 0,
     };
   }
   // The lines that pass while the button is held. Longer lines stay up longer: each gets a share of
@@ -717,7 +781,7 @@
       'Hold on tight…',
       `${plural(S.total, 'tube')}.`,
       S.nights ? `${S.nights} in the middle of the night.` : `${plural(S.days, 'day')}.`,
-      S.pulls ? `${plural(S.pulls, 'great escape')}.` : S.sames ? `${plural(S.sames, 're-drop')}.` : 'A great deal of tape.',
+      S.gdays ? `Then ${plural(S.gdays, 'day')} with the G-tube.` : S.pulls ? `${plural(S.pulls, 'great escape')}.` : S.sames ? `${plural(S.sames, 're-drop')}.` : 'A great deal of tape.',
       'You showed up for every one.',
       "Don't let go…",
       'Here it comes!',
@@ -727,58 +791,92 @@
     let sum = 0;
     return lines.map(text => ({ text, until: (sum += weight(text)) / total }));
   }
+  // The credits. Every line is about the three of them: who did what, what the log remembers, and a word to each.
   function creditsHTML(o) {
-    const S = o.S, both = `${P1} & ${P2}`;
+    const S = o.S, g = o.mission === 'gtube', ng = g || S.gAt ? 'NG tube' : 'tube';       // after a G-tube, the ones they placed were the NG ones
     const sec = (...parts) => `<section>${parts.join('')}</section>`;
     const role = t => `<p class="c-role">${esc(t)}</p>`, name = t => `<p class="c-name">${esc(t)}</p>`, small = t => `<p class="c-note">${esc(t)}</p>`;
     const line = (t, cls = '') => `<p class="c-line ${cls}">${esc(t)}</p>`;
     const num = (n, label) => `<div class="c-num"><b class="gold-text">${esc(String(n))}</b><span>${esc(label)}</span></div>`;
+    const when = (d, t) => `<div class="c-when"><b>${esc(d)}</b><span>${esc(t)}</span></div>`;
     const gap = px => `<div style="height:${px}px"></div>`;
+    const day = d => d.toLocaleDateString([], { month: 'long', day: 'numeric', year: d.getFullYear() === o.at.getFullYear() ? undefined : 'numeric' });
     const h = [];
-    h.push(sec(STAR, `<div class="c-logo"><h2>Tara<b>Tube</b></h2><p class="t2 gold-text">${esc(OP)}</p></div>`, small(`Completed ${TT.longDate(o.at)}`)));
+    h.push(sec(STAR, `<div class="c-logo"><h2>${esc(KID)}</h2><p class="t2 gold-text">${g ? 'no more NG tube' : 'is tube-free'}</p></div>`, small(TT.longDate(o.at))));
     h.push(sec(role('Starring'), name(KID), small('as herself')));
-    h.push(sec(role('Executive producers'), name(P1), name(P2)));
-    h.push(sec(`<dl class="c-crew">${['Directed by', 'Night shift', 'Department of tape', 'Morale'].map(r => `<dt>${r}</dt><dd>${esc(both)}</dd>`).join('')}</dl>`));
+    h.push(sec(role(`Every ${ng} placed by`), name(P1), name(P2), S.total ? small(S.total === 1 ? 'The one and only.' : `All ${S.total} of them.`) : ''));
+    h.push(sec(`<dl class="c-crew">${[['Night shift', both], ['Tape', both], ['Measuring twice', both], ['Holding her', both], ['Holding still', `${KID} (sometimes)`], ['Worrying', both], ['Pretending not to', both]]
+      .map(([r, w]) => `<dt>${esc(r)}</dt><dd>${esc(w)}</dd>`).join('')}</dl>`));
     h.push(sec(role('Stunts'), name(KID), small(S.pulls
       ? `${S.pulls === 1 ? 'The one escape was' : `All ${S.pulls} escapes were`} performed by ${KID} herself, without authorization.`
       : `${KID} performed all of her own stunts.`)));
-    if (S.total) h.push(sec(role('Quality assurance'), name(KID), small(`Tested ${plural(S.total, 'tube')}. Approved none.`)));
+    if (S.total) h.push(sec(role('Quality assurance'), name(KID), small(`Tested ${plural(S.total, ng)}. Approved none.`)));
     h.push(sec(role('Production baby'), name(KID)));
-    h.push(sec(role('And introducing'), name(`${KID}'s whole face`)));
+    // the story, in dates the log remembers
     if (S.total) {
-      const n = [role('By the numbers'), gap(14), num(S.days, S.days === 1 ? 'day' : 'days'), num(S.total, S.total === 1 ? 'tube' : 'tubes')];
+      const t = [role('How it went'), gap(14), when(day(S.first), 'The first tube on the record')];
+      if (S.busiest) t.push(when(day(S.busiest.day), `${S.busiest.n} in one day`));
+      if (S.stretch && S.stretch.ms >= TT.DAY) t.push(when(`${day(S.stretch.from)} to ${day(S.stretch.to)}`, `${TT.dur(S.stretch.ms, { short: true })} without a single drop`));
+      if (S.last && +S.last !== +S.first) t.push(when(day(S.last), g || S.gAt ? 'The last NG tube you ever placed' : 'The last tube you ever placed'));
+      if (S.gAt) t.push(when(day(S.gAt), 'The NG tube comes out. The G-tube takes over.'));
+      t.push(when(day(o.at), g ? 'No more NG tube' : 'No more tubes'));
+      h.push(sec(...t));
+      const n = [role('By the numbers'), gap(14), num(S.days, S.days === 1 ? 'day' : 'days'), num(S.total, S.total === 1 ? ng : ng + 's')];
       if (S.news) n.push(num(S.news, 'brand-new'));
       if (S.sames) n.push(num(S.sames, S.sames === 1 ? 're-drop' : 're-drops'));
       if (S.pulls) n.push(num(S.pulls, S.pulls === 1 ? 'escape' : 'escapes'));
       if (S.tapes) n.push(num(S.tapes, S.tapes === 1 ? 'tape change' : 'tape changes'));
       if (S.nights) n.push(num(S.nights, 'in the middle of the night'));
       if (S.longest) n.push(num(TT.dur(S.longest, { short: true }), 'longest stretch without a drop'));
-      n.push(num(0, 'left to go'));
+      if (S.gdays) n.push(num(S.gdays, S.gdays === 1 ? 'day with the G-tube' : 'days with the G-tube'));
+      n.push(num(0, g ? 'NG tubes left to place' : 'left to go'));
       h.push(sec(...n));
     }
-    h.push(sec(role('Achievements'), gap(6),
-      o.before.length ? line(`${plural(o.before.length, 'award')} earned the hard way`) : '',
-      line(`${o.unlocked.length} more unlocked at the finish`),
-      line(`${TTA.ACH.length} of ${TTA.ACH.length} trophies. ${TTA.STICKERS.length} of ${TTA.STICKERS.length} stickers.`, 'soft'),
-      `<p class="c-big gold-text" style="margin-top:16px">100% complete</p>`));
+    h.push(sec(role('Honors'), gap(6),
+      o.before.length ? line(`${plural(o.before.length, 'award')} earned along the way`) : '',
+      line(`Final rank: ${o.rank.title}`, 'soft'),
+      `<p class="c-big gold-text" style="margin-top:16px">${g ? 'Retired from NG duty, with full honors' : 'Retired with full honors'}</p>`));
+    const pic = photo() ? photoTag('c-photo') : '';
+    h.push(S.gAt
+      ? sec(role('And introducing'), name('Nothing at all'), pic, small(`Not one tube anywhere on ${KID}.`))
+      : sec(role('And introducing'), name(`${KID}'s whole face`), pic, small('No tape. No tube. Both cheeks.')));
+    if (g) h.push(sec(role('Coming up next'), name('The G-tube'), small(`Same ${KID}. Same two people looking after her. You learned the last one from nothing, and you'll learn this one too.`)));
     h.push(sec(role('Special thanks'), gap(6), line(`Everyone who looked after ${KID}`), line('Tape'), line('Caffeine'), line('Each other')));
-    h.push(sec(role('Music'), name(`${KID}'s Theme`), small(`The tune spells ${KID.toUpperCase()}, ${P1.toUpperCase()} and ${P2.toUpperCase()} in notes.`)));
-    h.push(sec(role(`For ${both}`), gap(10),
-      line(S.total ? `${plural(S.total, 'time')}, you did the hard thing.` : 'You did the hard thing, again and again.'),
-      S.nights ? line(`${S.nights === 1 ? 'Once' : S.nights + ' of them'} in the middle of the night.`) : '',
-      line('You showed up for every single one.'), line('That is what love looks like.'),
-      `<p class="c-big" style="margin-top:20px">Congratulations, you two.</p>`));
-    h.push(sec(role(`For ${KID}`), gap(10), line('You did it, little star.'), line('No more tubes. No more tape.'), line('Just you.'),
-      `<p class="c-big gold-text" style="margin-top:20px">Congratulations, ${esc(KID)}.</p>`));
-    h.push(sec(`<p class="c-big">Thank you for playing.</p>`, line('You never have to play this one again.', 'soft')));
+    h.push(sec(role('Music'), name(`${KID}'s Theme`), small('Her name in notes, then both of yours.')));
+    h.push(g
+      ? sec(role(`For ${both}`), gap(10),
+        line('You learned to place an NG tube. Most parents never have to.'),
+        S.total > 1 ? line(`Then you did it ${S.total} times.`) : '',
+        S.nights ? line(`${S.nights === 1 ? 'Once' : S.nights + ' of them'} in the middle of the night.`) : '',
+        line("You don't have to do it any more."),
+        `<p class="c-big" style="margin-top:20px">You two were good at something very hard.</p>`)
+      : sec(role(`For ${both}`), gap(10),
+        line(S.total ? `${plural(S.total, 'time')}, you did the hard thing.` : 'You did the hard thing, again and again.'),
+        S.nights ? line(`${S.nights === 1 ? 'Once' : S.nights + ' of them'} in the middle of the night.`) : '',
+        S.gdays ? line(`Then ${plural(S.gdays, 'day')} of looking after a G-tube.`) : '',
+        line(S.gdays ? 'You showed up for all of it.' : 'You showed up for every single one.'), line('That is what love looks like.'),
+        `<p class="c-big" style="margin-top:20px">Congratulations, you two.</p>`));
+    h.push(g
+      ? sec(role(`For ${KID}`), gap(10), line('You put up with a lot, little star.'), line('No more tube in your nose. No more tape on your cheek.'), line('Just your face. All of it.'),
+        `<p class="c-big gold-text" style="margin-top:20px">So proud of you, ${esc(KID)}.</p>`)
+      : sec(role(`For ${KID}`), gap(10), line('You did it, little star.'), line(S.gAt ? 'No more tubes. Not one.' : 'No more tubes. No more tape.'), line('Just you.'),
+        `<p class="c-big gold-text" style="margin-top:20px">Congratulations, ${esc(KID)}.</p>`));
+    h.push(g
+      ? sec(`<p class="c-big">One button left.</p>`, line("For the day there's no tube at all, whenever that is. It will keep.", 'soft'))
+      : sec(`<p class="c-big">Now. Who's hungry?</p>`));
     return h.join('');
   }
+  // The news, as one of them would text it.
   function shareText(o) {
-    const S = o.S, bits = [];
-    if (S.total) bits.push(plural(S.total, 'tube'), plural(S.days, 'day'));
+    const S = o.S, g = o.mission === 'gtube', bits = [];
+    if (S.total) bits.push(plural(S.total, g || S.gAt ? 'NG tube' : 'tube'), plural(S.days, 'day'));
     if (S.pulls) bits.push(plural(S.pulls, 'escape'));
     if (S.nights) bits.push(plural(S.nights, 'late night'));
-    return [`🚀 ${OP}: complete.`, `${KID} is done with NG tubes. For good.`, bits.join(' · '), '💫 Every trophy unlocked. 100% complete.', '✦ TaraTube'].filter(Boolean).join('\n');
+    const on = o.at.toLocaleDateString([], { month: 'long', day: 'numeric' });
+    return (g
+      ? [`No more NG tube for ${KID}. 🎉`, `She has a G-tube now, so as of ${on} there's nothing on her face but her face.`, bits.join(' · ') + (bits.length ? '. That chapter is closed.' : '')]
+      : [`${KID} is tube-free. 🎉`, `No more tubes, as of ${on}.`, bits.join(' · ') + (S.gdays ? `, then ${plural(S.gdays, 'day')} with the G-tube` : '') + (bits.length ? '. Done.' : '')]
+    ).filter(Boolean).join('\n');
   }
   async function share(o, b) {
     const text = shareText(o), label = b.textContent;
@@ -811,13 +909,23 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'show') awake(true); });
 
-  // o: { at, kind } where kind is real (just pressed), rehearsal (nothing saved) or replay (watching it again)
+  // o: { at, kind, mission } where kind is real (just pressed), rehearsal (nothing saved) or replay (watching it again)
+  // Works out what this ending hands over: the trophies and stickers still locked, and the trophy of its own.
+  function prepare(o) {
+    const g = o.mission === 'gtube', prior = !g && nowG() && nowG() < o.at ? nowG() : null;
+    o.S = summary(o.at, o.mission);
+    const all = TTA.compute(evs, g ? { gtube: o.at } : prior ? { gtube: prior, free: o.at } : { free: o.at });
+    o.before = all.filter(a => (!a.grad || a.was) && !a.ult && !a.chap);     // earned along the way, opened or not
+    o.inHand = all.filter(a => !a.grad && !a.ult && !a.chap);                // already in the cabinet before the button
+    o.unlocked = prior ? [] : all.filter(a => a.grad);          // after a G-tube ending, everything was already handed over then
+    o.rank = all.rank;
+    o.trophy = g ? TTA.NGFREE : TTA.ULT;
+  }
   async function runShow(o) {
     const id = ++run;
+    o.mission = o.mission || 'free';
     current = o; mode = 'show';
-    o.S = summary(o.at);
-    const all = TTA.compute(evs, o.at);
-    o.before = all.filter(a => !a.grad); o.unlocked = all.filter(a => a.grad && !a.ult);
+    prepare(o);
     awake(true);
     clearInterval(doneTimer);
     document.body.classList.add('showing');
@@ -825,10 +933,14 @@
     $('show').hidden = false; showOnly(null); $('skip').hidden = true; $('ffhint').hidden = true; $('done').hidden = true;
     try {
       await boom(id);
-      if (o.kind === 'rehearsal' && !(await rehearsed(id))) return showConsole();
+      if (o.kind === 'rehearsal') {
+        const pick = await rehearsed(id);
+        if (!pick) return showConsole();
+        o.mission = pick; prepare(o);
+      }
       $('skip').hidden = false;
-      await title(id);
-      await jackpot(id, o);
+      await title(id, o);
+      if (o.unlocked.length) await jackpot(id, o);
       await ultimate(id, o);
       await credits(id, o);
     } catch (e) {
@@ -850,15 +962,22 @@
     stage.hidden = true; stage.classList.remove('gone', 'holding', 'charged');
   }
   // Rehearsal stops here: everything has been proven to work, and the rest can stay a surprise.
+  // Resolves with the ending to watch (free or gtube), or false to keep it a surprise.
   function rehearsed(id) {
     FX.auto(0.4);
+    $('rehG').hidden = !!nowG();                         // with the NG tube already gone, only one show is left to see
     showOnly('sReh');
     return new Promise((ok, no) => {
-      $('rehMore').onclick = () => (id === run ? ok(true) : no(SKIP));
+      $('rehFree').onclick = () => (id === run ? ok('free') : no(SKIP));
+      $('rehG').onclick = () => (id === run ? ok('gtube') : no(SKIP));
       $('rehBack').onclick = () => (id === run ? ok(false) : no(SKIP));
     });
   }
-  async function title(id) {
+  async function title(id, o) {
+    const say = SAY[o.mission], [a, b, c] = say.title;
+    $('titleH').innerHTML = `<span>${esc(a)}</span> <span class="d2">${esc(b)}</span><br><span class="d3">${esc(c)}</span>`;
+    $('titleH').classList.toggle('long', c.length > 6);
+    $('titleSub').textContent = say.titleSub;
     showOnly('sTitle');
     AU.play('fanfare'); FX.auto(calm ? 0.6 : 2.6);
     await sleep(1500, id);
@@ -869,16 +988,16 @@
 
   // Every trophy and sticker still locked, one after another onto a wall.
   function gridFor(n, W, H) {
-    for (let z = Math.min(58, Math.floor(Math.sqrt(W * H / Math.max(1, n)))); z > 22; z--) {
+    for (let z = Math.min(58, Math.floor(Math.sqrt(W * H / Math.max(1, n)))); z > 14; z--) {
       const cols = Math.floor((W + 5) / (z + 5));
       if (cols && Math.ceil(n / cols) * (z + 5) - 5 <= H) return { z, cols };
     }
-    return { z: 22, cols: Math.max(1, Math.floor((W + 5) / 27)) };
+    return { z: 14, cols: Math.max(1, Math.floor((W + 5) / 19)) };
   }
   async function jackpot(id, o) {
     const items = o.unlocked, wall = $('wall'), stamp = $('stamp');
-    const sh = TTA.shelf(o.before);
-    let haveT = TTA.ACH.filter(a => sh.has(a.id)).length, haveS = TTA.STICKERS.filter(s => sh.has(s.id)).length;
+    const have = new Set(o.inHand.map(a => a.id));                           // the counters climb once per trophy, however many of it arrive
+    let haveT = TTA.ACH.filter(a => have.has(a.id)).length, haveS = TTA.STICKERS.filter(s => have.has(s.id)).length;
     wall.innerHTML = ''; stamp.classList.remove('hit'); $('jTick').innerHTML = '&nbsp;';
     $('jTn').textContent = '/' + TTA.ACH.length; $('jSn').textContent = '/' + TTA.STICKERS.length;
     $('jT').textContent = haveT; $('jS').textContent = haveS;
@@ -894,19 +1013,22 @@
       cell.className = (a.sticker ? 'stk' : '') + (r.n >= 4 ? ' hot' : '');
       cell.style.setProperty('--c1', r.c1); cell.style.setProperty('--c2', r.c2);
       wall.appendChild(cell);
-      if (a.sticker) $('jS').textContent = ++haveS; else $('jT').textContent = ++haveT;
-      $('jTick').textContent = `+ ${a.def.icon} ${a.def.name}`;
+      if (!have.has(a.id)) { have.add(a.id); if (a.sticker) $('jS').textContent = ++haveS; else $('jT').textContent = ++haveT; }
+      $('jTick').textContent = `+ ${a.def.icon} ${TTA.nameOf(a)}`;
       AU.play('coin', i, r.n);
       if (r.n >= 5 && !calm) { const b = cell.getBoundingClientRect(); FX.burst(b.left + z / 2, b.top + z / 2, { n: 26, power: 0.5, color: r.c1, quiet: true }); }
       await sleep(gap, id);
     }
     await sleep(350, id);
     stamp.classList.add('hit'); AU.play('stamp'); buzz([40, 30, 80]); FX.cannon();
-    $('jTick').textContent = `${TTA.ACH.length} trophies. ${TTA.STICKERS.length} stickers. All of them.`;
+    $('jTick').textContent = 'Nothing left to earn.';
     await sleep(2300, id);
     await fade('sJack', id);
   }
   async function ultimate(id, o) {
+    $('ultLbl').textContent = SAY[o.mission].trophyLbl;
+    $('ultName').textContent = o.trophy.name;
+    $('ultMedal').innerHTML = o.mission === 'gtube' ? `<span>${o.trophy.icon}</span>` : STAR;
     $('ultWho').textContent = `Awarded to ${KID}, ${P1} & ${P2}`;
     $('ultWhen').textContent = TT.longDate(o.at);
     showOnly('sUlt');
@@ -945,12 +1067,13 @@
   }
   function note(text) {
     const n = $('endNote');
-    if (text === undefined) text = mode === 'end' && current && current.kind === 'real' && !TT.gradSaved() ? 'Saved on this phone. It will reach your other phone once this one is back online.' : '';
+    if (text === undefined) text = mode === 'end' && current && current.kind === 'real' && !TT.momentSaved(current.mission === 'gtube' ? 'gtube' : 'grad') ? 'Saved on this phone. It will reach your other phone once this one is back online.' : '';
     n.textContent = text; n.hidden = !text;
   }
   function theEnd(o) {
     mode = 'end';
     awake(false);
+    $('endL2').textContent = SAY[o.mission].end[0]; $('endL3').textContent = SAY[o.mission].end[1];
     showOnly('sEnd'); $('skip').hidden = true; $('ffhint').hidden = true;
     AU.music.finish();
     FX.hearts(0); FX.shoot(true); FX.drift(8); FX.cannon(); FX.auto(calm ? 0.5 : 3);
@@ -965,8 +1088,8 @@
       note('That was the rehearsal. Nothing was saved, and the real button is still sealed.');
     } else {
       b.className = 'btns two';
-      b.innerHTML = '<button class="go" data-do="share" type="button">📤 Share the news</button><a class="alt" href="../trophies/">🏆 Cabinet</a>'
-        + '<button class="alt" data-do="again" type="button">↺ Again</button><button class="alt" data-do="close" type="button" style="grid-column:1/-1">Done</button>';
+      b.innerHTML = '<button class="go" data-do="share" type="button">📤 Share the news</button><button class="alt" data-do="keep" type="button">🖼 Keepsake</button>'
+        + '<a class="alt" href="../trophies/">🏆 Cabinet</a><button class="alt" data-do="again" type="button">↺ Again</button><button class="alt" data-do="close" type="button">Done</button>';
       note();
     }
   }
@@ -975,7 +1098,8 @@
     if (!d || !current) return;
     const k = d.dataset.do;
     if (k === 'share') share(current, d);
-    else if (k === 'again') { AU.wake(); runShow({ at: current.at, kind: 'replay' }); }
+    else if (k === 'keep') keepsake(current, d);
+    else if (k === 'again') { AU.wake(); runShow({ at: current.at, kind: 'replay', mission: current.mission }); }
     else if (k === 'close') showDone();
     else if (k === 'console') showConsole();
   });
@@ -983,17 +1107,24 @@
   // ================================================================ before and after
   let doneTimer = 0;
   function quietSky() { FX.auto(0); FX.hearts(0); FX.warp(0); FX.rays(0); }
-  // the page once it has been done: the counter, and a way to watch it again
+  // the page once it has been done: the counter, and a way to watch it again.
+  // After the G-tube ending it also points at the button that is left.
   function showDone() {
-    const g = TT.grad();
-    if (!g) return showConsole();
+    const m = standing();
+    if (!m) return showConsole();
+    const g = m === 'free' ? nowFree() : nowG(), say = SAY[m];
     mode = 'done';
     document.body.classList.remove('showing');
     $('show').hidden = true; stage.hidden = true; $('done').hidden = false; $('rehTag').hidden = true;
     quietSky(); FX.shoot(true); FX.drift(6);
+    $('doneMedal').innerHTML = photo() ? photoTag('') : m === 'gtube' ? `<span>${TTA.NGFREE.icon}</span>` : STAR;
+    $('doneKicker').textContent = `✦ For ${KID}, ${P1} & ${P2} ✦`; $('doneH1').innerHTML = say.h1; $('doneLbl').textContent = say.lbl;
+    $('again').textContent = say.again; $('toFinal').hidden = m !== 'gtube';
     const paintFree = () => { $('free').innerHTML = TT.tickHTML(Date.now() - g); };
     paintFree(); clearInterval(doneTimer); doneTimer = setInterval(paintFree, 1000);
-    $('since').textContent = `since ${TT.longDate(g)}, ${TT.time(g)}` + (TT.gradSaved() ? '' : ' · saved on this phone, waiting to sync');
+    const priorG = m === 'free' && nowG() && nowG() < g;
+    $('since').textContent = `since ${TT.longDate(g)}, ${TT.time(g)}` + (m === 'gtube' ? ' · on to the G-tube' : priorG ? ` · the NG tube went ${TT.shortDate(nowG())}` : '')
+      + (TT.momentSaved(m === 'gtube' ? 'gtube' : 'grad') ? '' : ' · saved on this phone, waiting to sync');
   }
   // the sealed button
   function showConsole() {
@@ -1006,24 +1137,120 @@
     setRing(0); btn.style.filter = ''; lastGlow = 0; btn.classList.remove('down'); $('wash').style.opacity = 0; say('');
     setAng(0); glass.classList.remove('open', 'dragging');
     quietSky(); FX.settle(); FX.shoot(false); FX.drift(5);
+    // with the NG tube already gone, this is the last button: only "no more tubes at all" is left
+    $('opSub').textContent = nowG() ? `The NG tube is done. This one is for the day there's no tube at all.` : `For the day ${KID} is done with tubes, or done with the NG tube.`;
+    $('goRealSub').textContent = nowG() ? `${KID} is done with tubes for good` : 'You choose which day next';
+    $('toDone').hidden = !nowG();
     setMode('locked');
     place();
   }
-  $('watch').onclick = () => { const g = TT.grad(); if (!g) return showConsole(); AU.wake(); runShow({ at: g, kind: 'replay' }); };
-  $('shareDone').onclick = e => { const g = TT.grad(); if (g) share({ S: summary(g) }, e.currentTarget); };
+  const doneOf = () => { const m = standing(); return m ? { at: m === 'free' ? nowFree() : nowG(), mission: m } : null; };
+  $('watch').onclick = () => { const d = doneOf(); if (!d) return showConsole(); AU.wake(); runShow({ ...d, kind: 'replay' }); };
+  $('shareDone').onclick = e => { const d = doneOf(); if (d) share({ ...d, S: summary(d.at, d.mission) }, e.currentTarget); };
+  $('keepDone').onclick = e => { const d = doneOf(); if (d) { prepare(d); keepsake(d, e.currentTarget); } };
+  $('toFinal').onclick = () => showConsole();
+  $('toDone').onclick = () => showDone();
 
-  // "Need a tube again?"
+  // ---- the keepsake: one picture to save or send, drawn here so it needs no signal ----
+  async function keepsake(o, btn) {
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Drawing…';
+    try {
+      try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch {}
+      const W = 1080, H = 1350, cv = document.createElement('canvas'), x = cv.getContext('2d'), S = o.S, g = o.mission === 'gtube';
+      cv.width = W; cv.height = H;
+      const bg = x.createRadialGradient(W / 2, 0, 0, W / 2, 0, H * 1.1);
+      bg.addColorStop(0, '#3a2a78'); bg.addColorStop(0.5, '#1c1340'); bg.addColorStop(1, '#0d0820');
+      x.fillStyle = bg; x.fillRect(0, 0, W, H);
+      // the same sky every time for the same day
+      let seed = Math.floor(o.at.getTime() / 864e5) | 0;
+      const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
+      for (let i = 0; i < 170; i++) { const r = 0.8 + rnd() * 2.6; x.globalAlpha = 0.25 + rnd() * 0.75; x.fillStyle = ['#ffffff', '#ffffff', '#ffe08a', '#cdbbff'][Math.floor(rnd() * 4)]; x.fillRect(rnd() * W, rnd() * H, r, r); }
+      x.globalAlpha = 1; x.textAlign = 'center';
+      const font = (w, px, fam = 'Fredoka') => { x.font = `${w} ${px}px "${fam}", "Nunito", system-ui, sans-serif`; };
+      const fit = (text, w, px, max) => { font(w, px); while (x.measureText(text).width > max && px > 20) { px -= 4; font(w, px); } return px; };
+      const gold = (y0, y1) => { const gr = x.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#ffe08a'); gr.addColorStop(1, '#ff9dbb'); return gr; };
+      // the star
+      const star = (cx, cy, R) => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * 0.46 : R; x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } x.closePath(); };
+      const glow = x.createRadialGradient(W / 2, 250, 0, W / 2, 250, 260);
+      glow.addColorStop(0, 'rgba(255, 209, 102, .55)'); glow.addColorStop(1, 'rgba(255, 209, 102, 0)');
+      x.fillStyle = glow; x.fillRect(0, 0, W, 520);
+      let face = null;
+      if (photo()) { try { face = new Image(); face.src = photo(); await face.decode(); } catch { face = null; } }
+      if (face) {
+        x.save(); x.beginPath(); x.arc(W / 2, 236, 168, 0, Math.PI * 2); x.closePath(); x.clip(); x.drawImage(face, W / 2 - 168, 236 - 168, 336, 336); x.restore();
+        x.beginPath(); x.arc(W / 2, 236, 172, 0, Math.PI * 2); x.lineWidth = 10; x.strokeStyle = '#ffd166'; x.stroke();
+        x.beginPath(); x.arc(W / 2, 236, 184, 0, Math.PI * 2); x.lineWidth = 3; x.strokeStyle = 'rgba(255, 255, 255, .6)'; x.stroke();
+      } else { x.lineJoin = 'round'; star(W / 2, 250, 120); x.lineWidth = 26; x.strokeStyle = '#ffd166'; x.stroke(); x.fillStyle = '#ffd166'; x.fill(); }
+      // the words
+      x.fillStyle = '#ffd166'; font(800, 34, 'Nunito');
+      x.fillText(`✦  ${TT.longDate(o.at).toUpperCase()}  ✦`, W / 2, 470);
+      const l1 = g ? 'NO MORE' : `${KID.toUpperCase()} IS`, l2 = g ? 'NG TUBE' : 'TUBE-FREE';
+      x.fillStyle = '#fbeef6'; fit(l1, 700, 110, W - 160); x.fillText(l1, W / 2, 620);
+      x.fillStyle = gold(650, 800); const p2 = fit(l2, 700, 176, W - 120); x.fillText(l2, W / 2, 640 + p2 * 0.92);
+      x.fillStyle = '#e9defa'; font(600, 44);
+      x.fillText(g ? `${KID}'s whole face, all day, every day.` : (S.gAt ? 'Not one tube, anywhere.' : 'No tubes. No tape. Just her.'), W / 2, 900);
+      // three numbers from the log
+      const cells = [[S.total, S.total === 1 ? (g || S.gAt ? 'NG tube' : 'tube') : (g || S.gAt ? 'NG tubes' : 'tubes')], [S.days, S.days === 1 ? 'day' : 'days'],
+        S.nights ? [S.nights, S.nights === 1 ? 'late night' : 'late nights'] : S.pulls ? [S.pulls, S.pulls === 1 ? 'escape' : 'escapes'] : null].filter(c => c && c[0]);
+      cells.forEach(([n, label], i) => {
+        const cx = W / 2 + (i - (cells.length - 1) / 2) * 300;
+        x.fillStyle = gold(960, 1060); font(700, 104); x.fillText(String(n), cx, 1060);
+        x.fillStyle = '#cdbbe6'; font(700, 34, 'Nunito'); x.fillText(label, cx, 1108);
+      });
+      x.fillStyle = '#fbeef6'; const who = S.total ? `Every one placed by ${P1} & ${P2}.` : `${KID}, ${P1} & ${P2}`; fit(who, 600, 46, W - 140); x.fillText(who, W / 2, 1230);
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+      const file = new File([blob], g ? `${KID}-no-more-NG-tube.png` : `${KID}-tube-free.png`, { type: 'image/png' });
+      btn.disabled = false; btn.textContent = label;
+      showKeepsake(URL.createObjectURL(blob), file);
+    } catch (e) { btn.disabled = false; btn.textContent = label; TT.toast("Couldn't draw it on this phone", { err: true }); }
+  }
+  function showKeepsake(url, file) {
+    const el = document.createElement('div'); el.className = 'keep';
+    el.innerHTML = `<img alt="Keepsake picture" src="${url}"><div class="btns"><button class="go" type="button" data-k="send">📤 Save or send</button><button class="alt" type="button" data-k="x">Close</button></div><p>Or press and hold the picture to save it.</p>`;
+    el.addEventListener('click', async e => {
+      const k = e.target.closest('[data-k]');
+      if (!k) return;
+      if (k.dataset.k === 'x') { el.remove(); URL.revokeObjectURL(url); return; }
+      try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
+      const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    });
+    document.body.appendChild(el);
+  }
+
+  // "Need a tube again?" takes back the most recent ending, and nothing else.
   const sheet = $('againSheet'), sheetBg = $('againBg');
-  const openAgain = () => { sheet.classList.add('open'); sheetBg.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); };
+  function openAgain() {
+    const m = standing();
+    if (!m) return;
+    const backToG = m === 'free' && nowG();
+    $('againTitle').textContent = SAY[m].again;
+    $('againBody').textContent = backToG
+      ? `This takes back "no more tubes" and returns to the G-tube chapter. The NG log stays closed, and the last button goes back under the glass for next time.`
+      : `This goes back to logging ${m === 'gtube' ? 'NG tubes' : 'tubes'}. Nothing is lost: the whole log stays, and so does every trophy you earned along the way. What the button handed over goes back under the glass, and the button will be right here for next time.`;
+    $('againYes').textContent = backToG ? 'Back to the G-tube chapter' : 'Go back to logging';
+    sheet.classList.add('open'); sheetBg.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
+  }
   const closeAgain = () => { sheet.classList.remove('open'); sheetBg.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); };
   $('again').onclick = openAgain;
   $('againNo').onclick = sheetBg.onclick = closeAgain;
   $('againYes').onclick = async () => {
-    const b = $('againYes');
+    const b = $('againYes'), label = b.textContent, m = standing();
     b.disabled = true; b.textContent = 'One moment…';
-    try { await TT.ungraduate(); location.href = '../'; }
-    catch (e) { b.disabled = false; b.textContent = 'Go back to logging'; TT.toast("Couldn't change it: " + e.message, { err: true }); }
+    try {
+      await TT.unmark(m === 'free' ? 'grad' : 'gtube');
+      if (standing()) { b.disabled = false; closeAgain(); showDone(); } else location.href = '../';
+    } catch (e) { b.disabled = false; b.textContent = label; TT.toast("Couldn't change it: " + e.message, { err: true }); }
   };
+
+  // the photo sheet
+  const pSheet = $('photoSheet'), pBg = $('photoBg');
+  const openPhoto = () => { paintPhoto(); pSheet.classList.add('open'); pBg.classList.add('open'); pSheet.setAttribute('aria-hidden', 'false'); };
+  const closePhoto = () => { pSheet.classList.remove('open'); pBg.classList.remove('open'); pSheet.setAttribute('aria-hidden', 'true'); };
+  $('photoBtn').onclick = $('photoLink').onclick = openPhoto;
+  $('photoClose').onclick = pBg.onclick = closePhoto;
+  $('photoFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) usePhoto(f); };
+  $('photoDel').onclick = () => { TT.store.del('tt.photo'); paintPhoto(); };
 
   // sound buttons
   $('snd').onclick = () => {
@@ -1050,16 +1277,21 @@
   document.addEventListener('touchend', () => { if (AU.ok()) AU.wake(); }, { passive: true });
 
   // ---- go ----
+  paintPhoto();
   FX.size(); FX.start();
   window.addEventListener('resize', () => { FX.size(); place(); });
-  if (TT.grad()) showDone(); else showConsole();
-  if (location.hash === '#again' && TT.grad()) openAgain();
+  // After the G-tube ending the page opens on its counter; #final goes straight to the button that is left.
+  if (standing() === 'free' || (standing() === 'gtube' && location.hash !== '#final')) showDone(); else showConsole();
+  if (location.hash === '#again' && standing()) openAgain();
   TT.events().then(e => {
     evs = e;
-    const g = TT.grad();
-    if (mode === 'done') { if (g) showDone(); else showConsole(); }
-    else if (mode === 'locked' && g) showDone();         // the other phone already pressed it
+    const m = standing(), beforeG = $('toDone').hidden;          // the button was showing as if the NG tube were still in
+    if (mode === 'done') { if (m) showDone(); else showConsole(); }
+    else if (mode === 'locked') {
+      if (m === 'free' || (m === 'gtube' && beforeG && location.hash !== '#final')) showDone();     // the other phone already pressed it
+      else showConsole();
+    }
   }).catch(() => {});
 
-  window.ttFinale = { AU, FX, runShow, state: () => ({ mode, real, p, ang, holding, fingers: fingers.size, run }) };
+  window.ttFinale = { AU, FX, runShow, keepsake, prepare, state: () => ({ mode, real, mission, p, ang, holding, fingers: fingers.size, run }) };
 })();

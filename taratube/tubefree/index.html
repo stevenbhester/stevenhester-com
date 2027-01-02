@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito:wght@400..800&display=swap" rel="stylesheet">
-<!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
-<link rel="stylesheet" href="../tt.css?v=20261211">
+<!-- The ?v= on these files makes phones fetch the new ones together with a new page. Change it (and TT.V in tt.js, and version.txt) whenever tt.css, tt.js, tt-awards.js or finale.js change. -->
+<link rel="stylesheet" href="../tt.css?v=20270102">
 <style>
   /* One screen, no scrolling, always night. Layers, back to front:
      sky canvas (stars, fireworks) < glow < the console or the "complete" page < the show < top buttons < sheets. */
@@ -43,7 +43,8 @@
   .hud-btn.round { width: 40px; padding: 0; font-size: 17px; }
   .hud-btn:active { background: rgba(255, 255, 255, .22); }
   .tag { font: 800 10.5px/1 var(--body); letter-spacing: .16em; color: #3b2a00; background: #ffd166; padding: 8px 11px; border-radius: 999px; }
-  body.showing #back, body.showing #sndCheck { display: none; }
+  body.showing #back, body.showing #sndCheck, body.showing #photoBtn { display: none; }
+  .hud-btn.has { background-size: cover; background-position: center; box-shadow: 0 0 0 2px rgba(255, 209, 102, .85); }
 
   /* ---------- the console ---------- */
   .stage, .done {
@@ -157,7 +158,7 @@
 
   /* ---------- already done: the "complete" page ---------- */
   .done { gap: clamp(6px, 1.6vh, 14px); }
-  .medal { position: relative; flex: none; width: clamp(88px, 19vh, 128px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 28%, #fff, #ffeab5 50%, #ffd166 78%, #ffab57); box-shadow: inset 0 -8px 0 rgba(200, 120, 20, .3), 0 0 0 5px rgba(255, 255, 255, .38), 0 0 50px rgba(255, 209, 102, .7); }
+  .medal { position: relative; flex: none; width: clamp(72px, 15vh, 128px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 28%, #fff, #ffeab5 50%, #ffd166 78%, #ffab57); box-shadow: inset 0 -8px 0 rgba(200, 120, 20, .3), 0 0 0 5px rgba(255, 255, 255, .38), 0 0 50px rgba(255, 209, 102, .7); }
   .medal::before, .ult-medal::before {
     content: ""; position: absolute; inset: -13px; border-radius: 50%; background: conic-gradient(#ff7aa2, #ffd166, #5fd3b0, #6fa8ff, #c06cff, #ff7aa2);
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
@@ -171,14 +172,26 @@
   .since { margin: 0; font: 700 13.5px/1.35 var(--body); color: #cdbbe6; }
   .btns { display: grid; gap: 10px; width: min(340px, 100%); margin-top: 6px; }
   .btns .alt { padding: 13px 16px; }
+  .btns.duo { grid-template-columns: 1fr 1fr; }
+  .btns.duo .go, .btns.duo .wide { grid-column: 1 / -1; }
+  .done .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; }
+  .done .links .link { padding: 9px 10px; }
+  .go.soft { background: linear-gradient(135deg, #d9cdff, #a58cf5); box-shadow: 0 4px 0 #5b3fb8; }
+  .go.soft:active { box-shadow: 0 1px 0 #5b3fb8; }
+  .sheet .fine { margin: 14px 0 0; font-size: 13px; color: #b8a6cc; }
+  /* the keepsake picture, over everything */
+  .keep { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); background: rgba(8, 4, 20, .93); animation: rise .3s ease-out both; }
+  .keep img { max-width: min(88vw, 420px); max-height: 66dvh; border-radius: 18px; box-shadow: 0 20px 50px rgba(0, 0, 0, .6), 0 0 0 1.5px rgba(255, 209, 102, .5); -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+  .keep .btns { grid-template-columns: 1.4fr 1fr; margin: 0; }
+  .keep p { margin: 0; font: 700 12.5px/1.3 var(--body); color: #b8a6cc; }
 
   /* ---------- the show ---------- */
-  .show { position: fixed; inset: 0; z-index: 20; overflow: hidden; }
-  .show > section {
+  #show { position: fixed; inset: 0; z-index: 20; overflow: hidden; }
+  #show > section {
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
     padding: calc(58px + env(safe-area-inset-top)) 16px calc(26px + env(safe-area-inset-bottom)); transition: opacity .4s, transform .4s;
   }
-  .show > section.out { opacity: 0; transform: scale(1.06); pointer-events: none; }
+  #show > section.out { opacity: 0; transform: scale(1.06); pointer-events: none; }
   #flash { position: fixed; inset: 0; z-index: 25; background: #fff; opacity: 0; pointer-events: none; }
   #flash.go { animation: flash 1.1s ease-out; }
   @keyframes flash { 0%, 10% { opacity: 1; } 100% { opacity: 0; } }
@@ -191,6 +204,7 @@
   }
   .s-title h2 .d2 { animation-delay: .22s; } .s-title h2 .d3 { animation-delay: .44s; }
   @keyframes slam { from { transform: scale(3.2) rotate(-8deg); opacity: 0; } }
+  .s-title h2.long { font-size: clamp(46px, 15.5vw, 80px); }
   .s-title p { margin: 22px 0 0; font: 600 clamp(19px, 5.6vw, 26px)/1.2 var(--display); opacity: 0; animation: rise .6s 1.25s ease-out forwards; }
 
   .s-jack { justify-content: flex-start !important; gap: 10px; }
@@ -213,14 +227,24 @@
     position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-9deg) scale(3); opacity: 0; pointer-events: none; padding: 10px 22px 12px; text-align: center;
     border: 6px solid #ffd166; border-radius: 18px; background: rgba(20, 10, 40, .86); color: #ffd166; font: 700 clamp(52px, 18vw, 88px)/.9 var(--display); box-shadow: 0 0 60px rgba(255, 209, 102, .55);
   }
-  .stamp small { display: block; margin-top: 6px; font-size: .3em; letter-spacing: .2em; }
+  .stamp { font-size: clamp(38px, 12.5vw, 62px); white-space: nowrap; }
+  .stamp small { display: block; margin-top: 8px; font-size: .34em; letter-spacing: .2em; }
   .stamp.hit { animation: stamp .42s cubic-bezier(.2, 1.4, .4, 1) forwards; }
   @keyframes stamp { to { transform: translate(-50%, -50%) rotate(-9deg) scale(1); opacity: 1; } }
 
   .s-ult .lbl { margin: 0 0 26px; font: 800 12px/1 var(--body); letter-spacing: .24em; color: #ffd166; animation: rise .5s ease-out both; }
   .ult-medal { position: relative; flex: none; width: clamp(140px, 44vw, 204px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 28%, #fff, #ffeab5 50%, #ffd166 78%, #ffab57); box-shadow: inset 0 -10px 0 rgba(200, 120, 20, .32), 0 0 0 7px rgba(255, 255, 255, .4), 0 0 70px rgba(255, 209, 102, .85); animation: ultIn .9s cubic-bezier(.2, 1.5, .4, 1) both; }
   .ult-medal::before { inset: -18px; }
-  .ult-medal svg { animation: starPulse 1.6s ease-in-out infinite; }
+  .ult-medal svg, .ult-medal span { animation: starPulse 1.6s ease-in-out infinite; }
+  .ult-medal span { font-size: clamp(74px, 23vw, 108px); line-height: 1; }
+  .medal span { font-size: clamp(46px, 10vh, 68px); line-height: 1; }
+  .medal img { width: 88%; height: 88%; border-radius: 50%; object-fit: cover; }
+  .photo-prev { width: 132px; height: 132px; margin: 4px auto 14px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 28%, #fff, #ffeab5 50%, #ffd166 78%, #ffab57); box-shadow: 0 0 0 4px rgba(255, 255, 255, .35); }
+  .photo-prev img { width: 92%; height: 92%; border-radius: 50%; object-fit: cover; }
+  .photo-prev svg { width: 56%; height: 56%; color: #f0527f; }
+  #photoSheet { text-align: center; } #photoSheet h3 { margin-bottom: 10px; }
+  label.go { text-align: center; }
+  .c-photo { display: block; width: min(62vw, 250px); aspect-ratio: 1; margin: 18px auto 14px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 5px rgba(255, 255, 255, .4), 0 0 50px rgba(255, 209, 102, .6); }
   @keyframes ultIn { from { transform: scale(0) rotate(-200deg); opacity: 0; } }
   @keyframes starPulse { 50% { transform: scale(1.08); } }
   .s-ult h3 { margin: 34px 0 6px; font: 700 clamp(30px, 9.4vw, 44px)/1 var(--display); animation: rise .6s .5s ease-out both; }
@@ -229,11 +253,11 @@
   .s-ult .tap { margin: 28px 0 0; font: 800 11.5px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; opacity: 0; animation: rise .6s 2.2s ease-out forwards; color: #b8a6cc; }
 
   /* credits: one tall block scrolled by script */
-  .show > .s-cred { display: block; padding: 0; touch-action: none; -webkit-mask: linear-gradient(transparent 0, #000 13%, #000 87%, transparent 100%); mask: linear-gradient(transparent 0, #000 13%, #000 87%, transparent 100%); }
+  #show > .s-cred { display: block; padding: 0; touch-action: none; -webkit-mask: linear-gradient(transparent 0, #000 13%, #000 87%, transparent 100%); mask: linear-gradient(transparent 0, #000 13%, #000 87%, transparent 100%); }
   .roll { position: absolute; left: 0; right: 0; top: 0; padding: 0 22px; will-change: transform; text-shadow: 0 2px 14px rgba(13, 8, 32, .95); }
-  .roll section { margin: 0 0 clamp(64px, 11vh, 96px); }
+  .roll section { margin: 0 0 clamp(52px, 9vh, 78px); }
   .roll .star-svg { width: 64px; height: 64px; margin: 0 auto; color: #ffd166; filter: drop-shadow(0 0 22px rgba(255, 209, 102, .7)); }
-  .c-logo h2 { margin: 10px 0 8px; font: 600 46px/1 var(--display); } .c-logo h2 b { color: #ff8fb1; font-weight: 600; }
+  .c-logo h2 { margin: 12px 0 8px; font: 700 clamp(58px, 18vw, 80px)/1 var(--display); letter-spacing: .01em; }
   .c-logo .t2 { margin: 0; font: 700 21px/1.1 var(--display); letter-spacing: .08em; text-transform: uppercase; }
   .c-role { margin: 0 0 8px; font: 800 12px/1.3 var(--body); letter-spacing: .24em; text-transform: uppercase; color: #ffd166; }
   .c-name { margin: 0; font: 600 clamp(30px, 9vw, 40px)/1.1 var(--display); }
@@ -241,12 +265,15 @@
   .c-crew { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 14px; align-items: baseline; max-width: 340px; margin: 0 auto; }
   .c-crew dt { text-align: right; font: 800 10.5px/1.3 var(--body); letter-spacing: .14em; text-transform: uppercase; color: #ffd166; }
   .c-crew dd { margin: 0; text-align: left; font: 600 18px/1.2 var(--display); white-space: nowrap; }
-  .c-num { margin: 0 0 22px; }
+  .c-num { margin: 0 0 16px; }
   .c-num b { display: block; font: 700 clamp(46px, 14vw, 64px)/1 var(--display); font-variant-numeric: tabular-nums; }
   .c-num span { display: block; margin-top: 4px; font: 700 15px/1.3 var(--body); color: #e9defa; }
   .c-line { margin: 0 0 10px; font: 600 clamp(18px, 5.3vw, 23px)/1.3 var(--display); }
   .c-line, .c-big, .c-note, .c-name, .s-end p, .cue, .recap { text-wrap: balance; }
   .c-line.soft { color: #cdbbe6; }
+  .c-when { margin: 0 0 20px; }
+  .c-when b { display: block; font: 800 11.5px/1.3 var(--body); letter-spacing: .18em; text-transform: uppercase; color: #ffd166; }
+  .c-when span { display: block; margin-top: 4px; font: 600 clamp(18px, 5.3vw, 23px)/1.3 var(--display); text-wrap: balance; }
   .c-big { margin: 0 0 12px; font: 700 clamp(26px, 8vw, 36px)/1.12 var(--display); }
 
   .s-end h2 { margin: 0; font: 700 clamp(54px, 17vw, 88px)/.92 var(--display); text-transform: uppercase; animation: rise .9s ease-out both; }
@@ -284,7 +311,7 @@
     .done { gap: clamp(6px, 1.6dvh, 14px); }
     .op h1, .done h1 { font-size: clamp(26px, min(9.6vw, 5.6dvh), 46px); }
     .console { --s: min(300px, 78vw, 37dvh); }
-    .medal { width: clamp(88px, 19dvh, 128px); }
+    .medal { width: clamp(72px, 15dvh, 128px); }
   }
   @media (max-height: 600px) { .kicker, .op .sub, .done .medal { display: none; } .under { min-height: 118px; } }
   /* a phone turned on its side: header across the top, button and words side by side */
@@ -296,10 +323,14 @@
     .recap { font-size: 24px; }
     .console { --s: min(300px, 56vh); }
     .under { width: min(300px, 42vw); }
-    .done .btns { grid-template-columns: repeat(3, 1fr); width: min(620px, 100%); }
+    .done .btns { grid-template-columns: repeat(4, 1fr); width: min(680px, 100%); }
+    .done .btns.duo .go, .done .btns.duo .wide { grid-column: auto; }
     .s-title h2 { font-size: 16vh; } .s-title p { margin-top: 10px; }
     .s-ult .lbl { margin-bottom: 14px; } .ult-medal { width: 30vh; } .s-ult h3 { margin-top: 20px; font-size: 26px; } .s-ult .tap { margin-top: 8px; }
     .s-end h2 { font-size: 15vh; } .s-end .btns { margin-top: 12px; }
+    .s-end .btns.two { grid-template-columns: repeat(5, auto); width: auto; } .s-end .btns.two .go { grid-column: auto; }
+    .s-reh .panel { width: min(640px, 100%); padding: 14px 16px; } .s-reh .panel .big { display: none; } .s-reh .panel h3 { margin-top: 0; } .s-reh .panel p { margin-bottom: 10px; }
+    .s-reh .btns { grid-template-columns: repeat(3, 1fr); } .s-reh .btns small { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     .btn, .glass .tab, .medal::before, .ult-medal::before, .ult-medal svg { animation: none !important; }
@@ -317,6 +348,7 @@
   <a class="hud-btn" id="back" href="../">‹ TaraTube</a>
   <span class="tag" id="rehTag" hidden>REHEARSAL</span>
   <span class="hud-r">
+    <button class="hud-btn round" id="photoBtn" type="button">📷</button>
     <button class="hud-btn" id="sndCheck" type="button">Sound check</button>
     <button class="hud-btn" id="skip" type="button" hidden>Skip ⏭</button>
     <button class="hud-btn round" id="snd" type="button" aria-label="Sound is on">🔊</button>
@@ -327,7 +359,7 @@
 <main class="stage" id="stage" hidden>
   <div class="headwrap">
     <header class="op" id="opHead">
-      <p class="kicker">✦ TaraTube presents ✦</p>
+      <p class="kicker" id="opKicker"></p>
       <h1 id="opTitle"></h1>
       <p class="sub" id="opSub"></p>
     </header>
@@ -352,6 +384,7 @@
     <div class="choices" id="choices">
       <button class="go" id="goReal" type="button">🔓 Today's the day<small id="goRealSub"></small></button>
       <button class="alt" id="goReh" type="button">Just rehearsing<small>Try the button. Nothing is saved.</small></button>
+      <button class="link" id="toDone" type="button" hidden>‹ Back to the counter</button>
     </div>
     <p class="cue" id="cue" hidden></p>
     <button class="link" id="lidLink" type="button" hidden></button>
@@ -362,35 +395,36 @@
 <main class="done" id="done" hidden>
   <div class="medal" id="doneMedal"></div>
   <p class="kicker" id="doneKicker" style="margin:8px 0 0"></p>
-  <h1>Mission <span class="gold-text">complete</span></h1>
+  <h1 id="doneH1"></h1>
   <p class="lbl" id="doneLbl"></p>
   <div class="free" id="free"></div>
   <p class="since" id="since"></p>
-  <div class="btns">
+  <div class="btns duo">
     <button class="go" id="watch" type="button">▶ Watch the celebration</button>
-    <a class="alt" href="../trophies/">🏆 Trophy cabinet</a>
-    <button class="alt" id="shareDone" type="button">📤 Share the news</button>
+    <button class="alt" id="shareDone" type="button">📤 Share</button>
+    <button class="alt" id="keepDone" type="button">🖼 Keepsake</button>
+    <a class="alt wide" href="../trophies/">🏆 Trophy cabinet</a>
   </div>
-  <button class="link" id="again" type="button">Need a tube again?</button>
+  <div class="links"><button class="link" id="toFinal" type="button" hidden>🔒 The last button ›</button><button class="link" id="photoLink" type="button">📷 Add her photo</button><button class="link" id="again" type="button">Need a tube again?</button></div>
 </main>
 
 <!-- The show -->
 <div class="show" id="show" hidden>
   <section class="s-title" id="sTitle" hidden>
-    <h2><span>No</span> <span class="d2">more</span><br><span class="d3">tubes!</span></h2>
+    <h2 id="titleH"></h2>
     <p id="titleSub"></p>
   </section>
 
   <section class="s-jack" id="sJack" hidden>
-    <h3 class="gold-text">Everything unlocked</h3>
+    <h3 class="gold-text">Every award. All yours.</h3>
     <div class="counts"><span>🏆 <b id="jT">0</b><i id="jTn"></i></span><span>✦ <b id="jS">0</b><i id="jSn"></i></span></div>
     <div class="wall" id="wall"></div>
     <p class="tick" id="jTick">&nbsp;</p>
-    <div class="stamp" id="stamp">100%<small>COMPLETE</small></div>
+    <div class="stamp" id="stamp">ALL YOURS<small>EVERY LAST ONE</small></div>
   </section>
 
   <section class="s-ult" id="sUlt" hidden>
-    <p class="lbl">✦ THE FINAL TROPHY ✦</p>
+    <p class="lbl" id="ultLbl"></p>
     <div class="ult-medal" id="ultMedal"></div>
     <h3 class="gold-text" id="ultName"></h3>
     <p class="stars">★★★★★★</p>
@@ -402,8 +436,8 @@
 
   <section class="s-end" id="sEnd" hidden>
     <h2 class="gold-text">The End</h2>
-    <p class="l2">of the tubes.</p>
-    <p class="l3">The beginning of everything else.</p>
+    <p class="l2" id="endL2"></p>
+    <p class="l3" id="endL3"></p>
     <div class="btns two" id="endBtns"></div>
     <p class="note" id="endNote" hidden></p>
   </section>
@@ -415,7 +449,8 @@
       <p>The glass and the hold work on this phone. If you heard it as well, everything is ready. Nothing was saved.</p>
       <div class="btns" style="margin:0">
         <button class="go" id="rehBack" type="button">Keep the rest a surprise</button>
-        <button class="alt" id="rehMore" type="button">Watch the whole show now<small>Spoilers: the celebration and the credits</small></button>
+        <button class="alt" id="rehFree" type="button">Watch "no more tubes" now<small>Spoilers: that celebration and its credits</small></button>
+        <button class="alt" id="rehG" type="button">Watch "no more NG tube" now<small>Spoilers: the G-tube celebration and its credits</small></button>
       </div>
     </div>
   </section>
@@ -427,7 +462,7 @@
 <div class="sheet-bg" id="againBg"></div>
 <div class="sheet" id="againSheet" role="dialog" aria-label="Need a tube again?" aria-hidden="true">
   <div class="grab"></div>
-  <h3>Need a tube again?</h3>
+  <h3 id="againTitle">Need a tube again?</h3>
   <p>It happens, and it's okay.</p>
   <p id="againBody"></p>
   <div class="btns">
@@ -436,8 +471,33 @@
   </div>
 </div>
 
-<script src="../tt.js?v=20261211"></script>
-<script src="../tt-awards.js?v=20261211"></script>
-<script src="finale.js?v=20261211"></script>
+<div class="sheet-bg" id="photoBg"></div>
+<div class="sheet" id="photoSheet" role="dialog" aria-label="A photo of her" aria-hidden="true">
+  <div class="grab"></div>
+  <h3>A photo of her</h3>
+  <div class="photo-prev" id="photoPrev"></div>
+  <p>It goes in the credits, on the counter page and on the keepsake picture. It stays on this phone and is never sent anywhere.</p>
+  <div class="btns">
+    <label class="go" id="photoPick">Choose a photo<input type="file" id="photoFile" accept="image/*" hidden></label>
+    <button class="alt" id="photoDel" type="button" hidden>Remove it</button>
+    <button class="alt" id="photoClose" type="button">Done</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="whichBg"></div>
+<div class="sheet" id="whichSheet" role="dialog" aria-label="Which day is it?" aria-hidden="true">
+  <div class="grab"></div>
+  <h3>Which day is it?</h3>
+  <div class="btns">
+    <button class="go" id="whichFree" type="button">No more tubes at all<small id="whichFreeSub"></small></button>
+    <button class="go soft" id="whichG" type="button">No more NG tube<small id="whichGSub"></small></button>
+    <button class="alt" id="whichNo" type="button">Not today</button>
+  </div>
+  <p class="fine">The NG tube one closes the NG log and seals this button again, for the day there's no tube at all.</p>
+</div>
+
+<script src="../tt.js?v=20270102"></script>
+<script src="../tt-awards.js?v=20270102"></script>
+<script src="finale.js?v=20270102"></script>
 </body>
 </html>

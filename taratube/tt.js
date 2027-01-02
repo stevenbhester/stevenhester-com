@@ -5,7 +5,10 @@ const TT = (() => {
 
   // Who this is for, and what the big finish is called. Change them here and every page follows.
   const KID = 'Tara', PARENTS = ['Erin', 'Steven'];
+  const BORN = [2026, 4, 6];                 // Tara's birthday: year, month (0 is January), day
   const OP = 'Operation Tube-Free';
+  // The version of these shared files. Each page loads them with ?v= this; version.txt says what the newest is.
+  const V = '20270102';
 
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -70,8 +73,10 @@ const TT = (() => {
   async function events() {
     const j = await api('/events');
     remember(j.events);
-    if (j.graduation !== undefined) syncGrad(j.graduation);
+    if (j.graduation !== undefined) sync('grad', j.graduation);
+    if (j.gtube !== undefined) sync('gtube', j.gtube);
     if (j.revealed !== undefined) store.set('tt.revealed', JSON.stringify(j.revealed));
+    if (j.settings !== undefined) store.set('tt.settings', JSON.stringify(j.settings || {}));
     return j.events.map(parse).sort((a, b) => a.at - b.at || a.id - b.id);
   }
 
@@ -83,34 +88,51 @@ const TT = (() => {
     return j.revealed;
   }
 
-  // ----- graduation: the moment she was done with tubes for good -----
-  // The server keeps it so every phone agrees. A press that couldn't be saved (no signal) waits in
-  // tt.gradPending and is sent again the next time any page loads the log.
-  function grad() {
-    const v = store.get('tt.gradPending') || store.get('tt.grad');
+  // ----- settings every phone shares: { tube_days } -----
+  function settings() { try { return JSON.parse(store.get('tt.settings')) || {}; } catch { return {}; } }
+  async function saveSettings(change) {
+    const j = await api('/settings', { method: 'POST', body: change });
+    store.set('tt.settings', JSON.stringify(j.settings || {}));
+    return j.settings || {};
+  }
+
+  // ----- the two endings -----
+  // grad: the moment she was done with tubes for good. gtube: the moment the NG tube gave way to a G-tube
+  // (the NG log closes, and the tube-free button is still there for later).
+  // The server keeps each so every phone agrees. A press that couldn't be saved (no signal) waits in
+  // tt.<kind>Pending and is sent again the next time any page loads the log.
+  const PATH = { grad: '/graduation', gtube: '/gtube' }, FIELD = { grad: 'graduation', gtube: 'gtube' };
+  function moment(kind) {
+    const v = store.get(`tt.${kind}Pending`) || store.get(`tt.${kind}`);
     const d = v ? new Date(v) : null;
     return d && !isNaN(d) ? d : null;
   }
-  const gradSaved = () => !store.get('tt.gradPending');
-  function syncGrad(g) {
-    if (g && g.at) { store.set('tt.grad', g.at); store.del('tt.gradPending'); return; }
-    store.del('tt.grad');
-    const waiting = store.get('tt.gradPending');
-    if (waiting) graduate(new Date(waiting)).catch(() => {});
+  const momentSaved = kind => !store.get(`tt.${kind}Pending`);
+  function sync(kind, g) {
+    if (g && g.at) { store.set(`tt.${kind}`, g.at); store.del(`tt.${kind}Pending`); return; }
+    store.del(`tt.${kind}`);
+    const waiting = store.get(`tt.${kind}Pending`);
+    if (waiting) mark(kind, new Date(waiting)).catch(() => {});
   }
-  async function graduate(at) {
-    store.set('tt.gradPending', at.toISOString());
-    const j = await api('/graduation', { method: 'POST', body: { at: at.toISOString() }, quiet: true });
-    store.set('tt.grad', j.graduation.at); store.del('tt.gradPending');
-    return new Date(j.graduation.at);
+  async function mark(kind, at) {
+    store.set(`tt.${kind}Pending`, at.toISOString());
+    const j = await api(PATH[kind], { method: 'POST', body: { at: at.toISOString() }, quiet: true });
+    store.set(`tt.${kind}`, j[FIELD[kind]].at); store.del(`tt.${kind}Pending`);
+    return new Date(j[FIELD[kind]].at);
   }
-  async function ungraduate() {
+  async function unmark(kind) {
     // A press that never reached the server only needs forgetting here; anything else must clear on the server too.
-    const onlyHere = !store.get('tt.grad') && !!store.get('tt.gradPending');
-    store.del('tt.gradPending');
-    try { await api('/graduation', { method: 'DELETE' }); } catch (e) { if (!onlyHere) throw e; }
-    store.del('tt.grad');
+    const onlyHere = !store.get(`tt.${kind}`) && !!store.get(`tt.${kind}Pending`);
+    store.del(`tt.${kind}Pending`);
+    try { await api(PATH[kind], { method: 'DELETE' }); } catch (e) { if (!onlyHere) throw e; }
+    store.del(`tt.${kind}`);
   }
+  const grad = () => moment('grad'), gradSaved = () => momentSaved('grad');
+  const graduate = at => mark('grad', at), ungraduate = () => unmark('grad');
+  const gtube = () => moment('gtube');
+  // When the NG log ended, by either ending (the earlier of the two), and both for the awards.
+  function ngEnd() { const a = grad(), b = gtube(); return a && b ? (a < b ? a : b) : a || b; }
+  const fin = () => { const free = grad(), g = gtube(); return free || g ? { free, gtube: g } : null; };
 
   // ----- formatting -----
   const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -189,18 +211,35 @@ const TT = (() => {
     let bg = null, sheet = null;
     const close = () => { if (!sheet) return; sheet.classList.remove('open'); bg.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); };
     function rows() {
-      const g = grad(), n = cached().length, muted = store.get('tt.mute') === '1';
+      const g = grad(), gt = gtube(), n = cached().length, muted = store.get('tt.mute') === '1', days = Number(settings().tube_days) || 0;
       const row = (id, icon, title, sub, href, extra = '') =>
         `<a class="menu-row${here === id ? ' here' : ''}${extra}" href="${base}${href}"><i>${icon}</i><span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></a>`;
       return `<div class="grab"></div>
-        ${row('log', '📝', 'Home', g ? 'The tube-free counter' : 'Log a tube', './')}
+        ${row('log', '📝', 'Home', g ? 'Tube-free, and counting' : gt ? 'No NG tube, and counting' : 'Log a tube', './')}
         ${row('stats', '📊', 'Stats & records', '', 'stats/')}
         ${row('trophies', '🏆', 'Trophy cabinet', n ? `${n} award${n === 1 ? '' : 's'} so far` : 'One award for every tube', 'trophies/')}
-        <a class="menu-row op${g ? ' done' : ''}${here === 'op' ? ' here' : ''}" href="${base}tubefree/"><i>${g ? '💫' : '🚀'}</i>
-          <span><b>${esc(OP)}</b><small>${g ? `Complete. Tube-free for ${esc(dur(Date.now() - g, { short: true }))}.` : `Break glass when ${esc(KID)} is done with tubes. Forever.`}</small></span>
-          <em>${g ? 'DONE' : 'SEALED'}</em></a>
+        <a class="menu-row op${g ? ' done' : ''}${here === 'op' ? ' here' : ''}" href="${base}tubefree/"><i>${g ? '💫' : gt ? '👶' : '🚀'}</i>
+          <span><b>${esc(OP)}</b><small>${g ? `${esc(KID)} has been tube-free for ${esc(dur(Date.now() - g, { short: true }))}.`
+            : gt ? `No NG tube for ${esc(dur(Date.now() - gt, { short: true }))}. One button left, for the day there's no tube at all.`
+            : `Break glass when ${esc(KID)} is done with tubes, or done with the NG tube.`}</small></span>
+          <em>${g ? 'DONE' : gt ? '1 OF 2' : 'SEALED'}</em></a>
+        ${g || gt ? '' : `<button class="menu-row due" type="button"><i>⏳</i><span><b>Tube schedule</b><small>${days ? `A new tube every ${days} day${days === 1 ? '' : 's'}` : 'Off. Set how long one tube can stay in.'}</small></span></button>`}
         <button class="menu-row snd" type="button"><i>${muted ? '🔇' : '🔊'}</i><span><b>Award sounds</b><small>${muted ? 'Off' : 'On'}</small></span></button>`;
     }
+    // The tube schedule: how many days one tube may stay in, so the home page can count down to the next one.
+    let draft = 30;
+    // How old the tubes logged as "aged out" were, in days: a starting point, and a line in the editor.
+    function agedDays() {
+      let lastNew = null; const ages = [];
+      for (const e of cached()) if (e.kind === 'new') { if (lastNew && e.reasons.includes('aged')) ages.push(e.at - lastNew); lastNew = e.at; }
+      return ages.length >= 2 ? ages.reduce((a, b) => a + b, 0) / ages.length / DAY : null;
+    }
+    const dueEditor = () => `<div class="grab"></div><div class="due-ed"><h3>Tube schedule</h3>
+      <p>How many days can one tube stay in? Use the number ${esc(KID)}'s care team gave you. The home page then counts down to the next new tube.${agedDays() ? ` The tubes you've logged as aged out were about ${Math.round(agedDays())} days old.` : ''}</p>
+      <div class="step"><button type="button" data-step="-1" aria-label="One day fewer">−</button><span><b>${draft}</b>day${draft === 1 ? '' : 's'}</span><button type="button" data-step="1" aria-label="One day more">+</button></div>
+      <div class="quick">${[3, 7, 14, 30].map(n => `<button type="button" data-set="${n}" aria-pressed="${n === draft}">${n}</button>`).join('')}</div>
+      <button class="big-btn" type="button" data-due="save">Save</button>
+      <div class="two"><button class="pill-btn" type="button" data-due="off">Turn it off</button><button class="pill-btn" type="button" data-due="back">Back</button></div></div>`;
     btn.onclick = () => {
       if (!sheet) {
         bg = document.createElement('div'); bg.className = 'menu-bg'; bg.onclick = close;
@@ -208,6 +247,24 @@ const TT = (() => {
         sheet.addEventListener('click', e => {
           const snd = e.target.closest('.snd');
           if (snd) { store.set('tt.mute', store.get('tt.mute') === '1' ? '0' : '1'); sheet.innerHTML = rows(); return; }
+          if (e.target.closest('.due')) {
+            const seen = agedDays();                       // start from the usual schedule nearest to what the log shows
+            draft = Number(settings().tube_days) || (seen ? [3, 7, 14, 30].reduce((b, n) => (Math.abs(n - seen) < Math.abs(b - seen) ? n : b)) : 30);
+            sheet.innerHTML = dueEditor(); return;
+          }
+          const step = e.target.closest('[data-step]'), set = e.target.closest('[data-set]'), act = e.target.closest('[data-due]');
+          if (step || set) { draft = Math.max(1, Math.min(120, step ? draft + Number(step.dataset.step) : Number(set.dataset.set))); sheet.innerHTML = dueEditor(); return; }
+          if (act) {
+            if (act.dataset.due === 'back') { sheet.innerHTML = rows(); return; }
+            const val = act.dataset.due === 'off' ? null : draft;
+            act.disabled = true;
+            saveSettings({ tube_days: val }).then(() => {
+              sheet.innerHTML = rows(); close();
+              document.dispatchEvent(new Event('tt:settings'));
+              toast(val ? `Counting down to a new tube every ${val} day${val === 1 ? '' : 's'}` : 'Tube schedule is off', { ms: 3500 });
+            }).catch(err => { sheet.innerHTML = rows(); toast("Couldn't save: " + err.message, { err: true }); });
+            return;
+          }
           if (e.target.closest('.here')) { e.preventDefault(); close(); }
         });
         document.body.append(bg, sheet);
@@ -220,6 +277,25 @@ const TT = (() => {
     fitHeader();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHeader);
     window.addEventListener('resize', fitHeader);
+    watchVersion(base);
+  }
+  // A page left open (or sitting on the home screen) keeps running the files it loaded. When it comes back
+  // into view and version.txt names a newer set, it reloads itself once. Never in the middle of an award.
+  function watchVersion(base = '') {
+    const check = async () => {
+      if (document.hidden || document.querySelector('.aw, .sheet.open, .menu.open') || document.body.classList.contains('showing')) return;
+      try {
+        const r = await fetch(base + 'version.txt?' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) return;
+        const newest = (await r.text()).trim();
+        if (!/^\d{8}\w*$/.test(newest) || newest === V) return;
+        let tried = null;
+        try { tried = sessionStorage.getItem('tt.reloadedFor'); sessionStorage.setItem('tt.reloadedFor', newest); } catch { return; }
+        if (tried !== newest) location.reload();
+      } catch {}
+    };
+    document.addEventListener('visibilitychange', check);
+    setTimeout(check, 1500);
   }
   // On narrow phones the header drops its optional buttons (they are all in the menu) instead of overflowing.
   function fitHeader() {
@@ -287,5 +363,5 @@ const TT = (() => {
     return out;
   }
 
-  return { KID, PARENTS, OP, revealed, reveal, grad, gradSaved, graduate, ungraduate, menu, tickParts, tickHTML, longDate, REASONS, reasonName, reasonText, api, events, cached, remember, parse, askKey, stats, dur, durParts, dayStart, dayName, time, when, shortDate, toInput, sideName, kindName, cm, esc, toast, sky, STAR, MIN, HOUR, DAY, store };
+  return { KID, PARENTS, BORN, OP, V, revealed, reveal, settings, saveSettings, moment, momentSaved, mark, unmark, grad, gradSaved, graduate, ungraduate, gtube, ngEnd, fin, menu, watchVersion, tickParts, tickHTML, longDate, REASONS, reasonName, reasonText, api, events, cached, remember, parse, askKey, stats, dur, durParts, dayStart, dayName, time, when, shortDate, toInput, sideName, kindName, cm, esc, toast, sky, STAR, MIN, HOUR, DAY, store };
 })();
