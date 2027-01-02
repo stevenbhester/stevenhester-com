@@ -73,6 +73,8 @@
   .why-bar div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--peach), var(--blush)); }
   .why-foot { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: var(--muted); }
   .sheet .seg4 button { font-size: 15px; min-height: 44px; }
+  .export { text-align: center; margin: 22px 0 0; }
+  .export p { margin: 8px 0 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
   .empty { text-align: center; padding: 40px 10px; color: var(--muted); font-weight: 700; }
   .empty .star { width: 48px; height: 48px; color: var(--sun); }
 
@@ -232,7 +234,13 @@
         <span class="gap">${prev ? `+${TT.dur(e.at - prev.at, { short: true })}` : 'first'}</span></button></li>`;
     });
     h += '</ul>';
+    h += `<div class="export"><button type="button" class="pill-btn" id="copyLog">📋 Copy the whole log</button><p>Every entry as plain text, to paste into a message or an email.</p></div>`;
     $('main').innerHTML = h;
+    $('copyLog').onclick = async e => {
+      const b = e.currentTarget, ok = await copyText(logText());
+      b.textContent = ok ? '✓ Copied. Paste it anywhere.' : "Couldn't copy on this phone";
+      setTimeout(() => { b.textContent = '📋 Copy the whole log'; }, 2600);
+    };
 
     const read = (chart, el, fmt) => {
       const cols = [...document.querySelectorAll(`[data-chart="${chart}"] .col`)];
@@ -243,6 +251,28 @@
     read('days', 'readDays', i => `<b>${esc(days[i].d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))}</b>: ${days[i].n} drop${days[i].n === 1 ? '' : 's'}`);
     read('hours', 'readHours', i => `<b>${buckets[i]}</b>: ${s.hours[i]} drop${s.hours[i] === 1 ? '' : 's'} (${Math.round(s.hours[i] / s.total * 100)}%)`);
     document.querySelectorAll('.log button').forEach(b => b.onclick = () => openSheet(evs.find(e => e.id === Number(b.dataset.id))));
+  }
+
+  // ----- the whole log as text -----
+  function logText() {
+    const stamp = d => TT.toInput(d).replace('T', ' ');
+    const zone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })();
+    const shown = TT.revealed(), keys = Object.keys(shown), g = TT.grad();
+    return [`TaraTube log · ${evs.length} entries · copied ${stamp(new Date())}${zone ? ` (${zone})` : ''}`,
+      'id | when | tube | side | why | cm | note',
+      ...evs.map(e => [e.id, stamp(e.at), e.kind, e.side, e.reason || '-', e.length_cm ?? '-', e.note || ''].join(' | ')),
+      'opened from the queue: ' + (keys.length ? keys.map(k => `${k}=${stamp(new Date(shown[k]))}`).join(', ') : 'none'),
+      g ? 'tube-free since: ' + stamp(g) : ''].filter(Boolean).join('\n');
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+    const t = document.createElement('textarea');
+    t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch {}
+    t.remove();
+    return ok;
   }
 
   // ----- edit sheet -----
